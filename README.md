@@ -123,7 +123,7 @@ ADC	MCP3204 or MCP3208 (SPI, 12-bit)	Digitises the joystick axes from both cartr
 Trigger sensor	TI DRV5055A1QLPG	Contactless Hall-effect trigger-position sensing, read directly by the ESP32 on an ADC1 pin. ADC2 shares hardware with the WiFi radio that ESP-NOW uses, so readings there would be unreliable whenever the link is active
 Buttons	Kailh mouse switches	Replaceable mechanical button inputs
 Charger	To be selected (power-path, single cell)	One per half. A power-path part is required rather than a plain charger: its separate system output runs the load from USB when present and from the battery otherwise, so charge termination is not confused by load current, the battery does not cycle while plugged in, and a flat battery still lets the device run. Each half has two 5 V sources - its own USB-C port and the dock contacts - which must tolerate being live together without back-feeding, either through a dual-input part or by ORing them with ideal diodes. The charge current target has not been set either, and it drives both the part choice and the thermal design
-Regulators	To be selected	Each half needs both a 1.2 V core rail (VCC and VCC_PLL) and 3.3 V VCCIO for the FPGA. Confirmed against the UltraPlus breakout board, which carries discrete 3.3 V and 1.2 V supplies. iCE40 configuration is sensitive to power sequencing, so the ESP32 must not begin clocking a bitstream before the FPGA's rails are stable
+Regulators	To be selected	Each half needs a 1.2 V core rail (VCC and VCC_PLL), a 3.3 V VCCIO rail, and a VPP_2V5 supply derived from 3.3 V through a silicon diode. VPP_2V5 is required even though this design never uses the FPGA's one-time-programmable memory, because the power-on reset gates on it. Confirmed against the UltraPlus breakout board, which carries discrete 3.3 V and 1.2 V supplies. iCE40 configuration is sensitive to power sequencing, so the ESP32 must not begin clocking a bitstream before the FPGA's rails are stable
 Oscillator	To be selected	The FPGA needs an external oscillator. The UP5K's internal oscillator is not accurate enough for UART, which tolerates only a couple of percent of baud error, and the breakout board's 12 MHz part is not inherited by a custom design
 
 Battery	Single-cell LiPo, capacity not yet fixed	Independent power supply with JST-PH 2.0 mm connection. 2000 mAh is a starting point rather than a decision: the cell dominates the weight budget at roughly 35-40 g, so a smaller one is on the table, and the capacity that makes sense depends on measured current draw
@@ -238,7 +238,8 @@ Each subsystem will be prototyped and tested before the custom PCBs are designed
 14. Profile storage in flash, switching by modifier combination, survival across power loss, and no leakage of the A/B/Y press while the modifier is held
 15. Pairing, including the both-ends gesture, the proximity gate, and re-pairing
 16. The keyboard-and-mouse profile, including re-enumeration and holding wired precedence across it
-17. Flashing routes for both halves: the left half through its own USB-C port, the right half through the bridge. The two differ, and neither is exercised until PCB bring-up unless tested deliberately
+17. HID descriptor validation: the composite descriptor parsed by a descriptor tool and confirmed against the intended item list, before any host relies on it
+18. Flashing routes for both halves: the left half through its own USB-C port, the right half through the bridge. The two differ, and neither is exercised until PCB bring-up unless tested deliberately
 Where possible, RTL modules will be verified through simulation before hardware testing.
 Project Roadmap
 * Validate individual subsystems on breadboard
@@ -255,6 +256,34 @@ Project Roadmap
 * Document final performance and design results
 Licence
 This repository is published for reading rather than reuse. No licence is granted, which under default copyright means the contents are viewable but not licensed for copying, modification or redistribution. That is deliberate rather than an omission.
+
+Breadboard Hardware
+Validation is carried out on development boards and prototype parts before any custom PCB is designed. What is on hand determines which validation items are actually blocked.
+
+On hand
+Component	Quantity	Notes
+iCE40UP5K-B-EVN breakout	1	Stands in for the final UP5K SG48. Same chip family, so pin constraint work largely transfers
+ESP32-S3-DevKitC-1-N8R8	3	Two halves and the dongle. Stand in for the ESP32-S3-MINI-1-N8. The dev boards carry octal PSRAM, so they expose fewer free GPIOs than the production module will
+MikroE 6DOF IMU 27 Click	2	ICM-45686, headers pre-soldered, COMM SEL set to SPI. The sensor pipeline is already validated on these
+MCP3204-CI/P	1	14-PDIP. The 12-bit part that ships, so ADC framing is validated against the real device
+MCP3008	2	10-bit. Useful for SPI bus bring-up only; its framing differs from the part that ships
+KY-023 joystick module	1	Potentiometer. Exercises the ADC path but not the TMR sensor that ships
+DRV5055A1QLPG Hall sensors	12	The same part as the final design, not a proxy. TO-92, breadboards directly
+TP4056 Type-C charging modules	3	Plain chargers. Prove the dock contact handoff but cannot validate power-path behaviour
+LiPo 3.7 V 2000 mAh	2	Larger than the 1200 mAh target, adequate for bench work
+Magnetic pogo pin connector pair	1	Dock contacts
+Neodymium N52 magnets	assorted	Retention and alignment experiments
+Tactile switches	assorted	Electrically identical to the Kailh switches under consideration; the feel differs
+Headers, passives, breadboards, jumpers, USB-C cables	assorted	
+
+Not on hand
+* K-Silver JS13 Pro Plus TMR joystick. Needed to answer whether a retention magnet disturbs a magnetic sensor, which affects the cartridge mechanism. Not needed for ADC pipeline validation
+* Kailh mouse switches. Affects feel only, and the switch type is still undecided
+* USB breakout board. Needed only for the USB-over-pogo-contacts bench test, which is a before-layout item
+* Power-path charger. Part not yet selected
+
+Test and measurement
+Saleae MSO (2-channel 100 MHz oscilloscope and 8-channel logic analyser, expandable to 20), Fluke 17B+ multimeter, Korad KA3005D bench supply (30 V, 5 A), Hakko FX-888D with a T18-D16 tip, Hakko FA-400 fume extractor, Andonstar ADSM302 microscope, a 10-port powered USB hub, two USB isolators, and an ESD mat with storage.
 
 Current Status
 The project is currently in the breadboard-validation and architecture-development phase. Initial work is focused on verifying the communication interfaces, FPGA sensor pipeline and wireless controller architecture before beginning the first custom PCB revision.
