@@ -38,6 +38,29 @@ struct __attribute__((packed)) gamepad_report {
 	int16_t  lx, ly;
 	int16_t  rx, ry;
 	uint8_t  lt, rt;
+
+	/* Motion, always present - the DualSense model. Profiles never add or
+	 * remove these; what a profile changes is whether the gyro is ALSO
+	 * translated into mouse movement.
+	 *
+	 * These are the RAW rates and accelerations, not the complementary
+	 * filter's output. The fused orientation drives the gyro-to-mouse
+	 * translation instead, which is the path that actually ships. Putting
+	 * fused angles here would hide the sensor fusion in a field nothing
+	 * currently reads.
+	 *
+	 * Nothing reads these today: SDL implements gyro per-device in its
+	 * HIDAPI drivers (PS5 motion is parsed in SDL_hidapi_ps5.c and surfaced
+	 * only because that driver registers sensors), and there is no generic
+	 * path from arbitrary HID axes to SDL_SENSOR_GYRO. They are here for a
+	 * future upstream driver keyed to this VID/PID.
+	 *
+	 * Added now rather than later on purpose: changing a report descriptor
+	 * after a host has cached a mapping against the VID/PID causes exactly
+	 * the misbinding this project set out to avoid.
+	 */
+	int16_t gyro_x,  gyro_y,  gyro_z;
+	int16_t accel_x, accel_y, accel_z;
 };
 
 /* ---------------------------------------------------------------------
@@ -73,7 +96,7 @@ struct __attribute__((packed)) mouse_report {
  * Descriptors
  *
  * Defined in hid_report.c so there is exactly one copy. The dongle and the
- * right half both build from these, which is the whole reason this file
+ * right hand both build from these, which is the whole reason this file
  * exists - two implementations would drift.
  */
 extern const uint8_t hid_descriptor_full[];

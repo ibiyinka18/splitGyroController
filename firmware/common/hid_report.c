@@ -1,6 +1,6 @@
 /* HID report descriptors.
  *
- * One copy, shared by the dongle and by the right half's wired mode. Two
+ * One copy, shared by the dongle and by the right hand's wired mode. Two
  * implementations would drift, and a descriptor mismatch between the two
  * paths would show up as "it works wired but not wireless" - the kind of
  * bug that costs days.
@@ -17,7 +17,8 @@
  * each other:
  *
  *   gamepad   1 id + 11 buttons + 5 pad (2 B) + hat (1 B)
- *             + 4 axes x 16 bit (8 B) + 2 triggers x 8 bit (2 B) = 14 B
+ *             + 4 axes x 16 bit (8 B) + 2 triggers x 8 bit (2 B)
+ *             + 6 motion x 16 bit (12 B) = 26 B
  *   keyboard  1 id + modifiers (1 B) + reserved (1 B) + 6 keys (6 B) = 9 B
  *   mouse     1 id + 3 buttons + 5 pad (1 B) + dx,dy x 16 bit (4 B)
  *             + wheel (1 B) = 7 B
@@ -25,10 +26,11 @@
 
 #include "hid_report.h"
 
-/* The gamepad collection. Deliberately the plain XInput control set -
- * 11 buttons, a hat and 6 axes - because that is what SDL recognises
- * without a per-device mapping entry. The extras are not here; they go out
- * as keystrokes instead.
+/* The gamepad collection. The standard XInput control set - 11 buttons, a
+ * hat and 6 axes - because that is what SDL recognises without a per-device
+ * mapping entry, followed by six motion axes under a vendor usage page.
+ *
+ * The extras are not here; they go out as keystrokes instead.
  */
 #define GAMEPAD_COLLECTION \
 	0x05, 0x01,             /* Usage Page (Generic Desktop)        */ \
@@ -77,6 +79,22 @@
 	0x26, 0xFF, 0x00,       /*   Logical Maximum (255)             */ \
 	0x75, 0x08,             /*   Report Size (8)                   */ \
 	0x95, 0x02,             /*   Report Count (2)                  */ \
+	0x81, 0x02,             /*   Input (Data,Var,Abs)              */ \
+	                                                                  \
+	/* Motion: 3-axis gyro rate then 3-axis acceleration, raw.        \
+	 * A vendor-defined usage page rather than Generic Desktop,       \
+	 * because the rotation usages are already spent on the right     \
+	 * stick and the triggers, and because no generic host parses     \
+	 * motion out of a gamepad collection anyway. A future SDL        \
+	 * HIDAPI driver keyed to this VID/PID knows where to look;       \
+	 * every other host ignores these harmlessly.                     \
+	 */                                                               \
+	0x06, 0x00, 0xFF,       /*   Usage Page (Vendor Defined FF00)  */ \
+	0x09, 0x20,             /*   Usage (Vendor 0x20) - motion      */ \
+	0x16, 0x00, 0x80,       /*   Logical Minimum (-32768)          */ \
+	0x26, 0xFF, 0x7F,       /*   Logical Maximum (32767)           */ \
+	0x75, 0x10,             /*   Report Size (16)                  */ \
+	0x95, 0x06,             /*   Report Count (6)                  */ \
 	0x81, 0x02,             /*   Input (Data,Var,Abs)              */ \
 	0xC0                    /* End Collection                      */
 
