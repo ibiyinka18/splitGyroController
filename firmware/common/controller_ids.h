@@ -1,7 +1,7 @@
-/* Device identity and input numbering. Shared by both halves and the dongle.
+/* Device identity and input numbering. Shared by both hands and the dongle.
  *
  * Nothing here may differ between the three builds. The dongle assembles a
- * report from two halves that each mapped their own inputs, so if any of
+ * report from two hands that each mapped their own inputs, so if any of
  * them disagrees about what button 3 means, the result is silently wrong
  * rather than broken.
  */
@@ -37,17 +37,17 @@
  * button field, so button 1 is bit 0.
  */
 enum gamepad_button {
-	BTN_A         = 0,   /* right half, fixed to the motherboard */
+	BTN_A         = 0,   /* right hand, fixed to the motherboard */
 	BTN_B         = 1,
 	BTN_X         = 2,
 	BTN_Y         = 3,
-	BTN_LB        = 4,   /* left half,  standard bumper */
-	BTN_RB        = 5,   /* right half, standard bumper */
-	BTN_BACK      = 6,   /* left half  - "View" on Xbox, "Create" on DualSense */
-	BTN_START     = 7,   /* right half - "Menu" on Xbox, "Options" on DualSense */
+	BTN_LB        = 4,   /* left hand,  standard bumper */
+	BTN_RB        = 5,   /* right hand, standard bumper */
+	BTN_BACK      = 6,   /* left hand  - "View" on Xbox, "Create" on DualSense */
+	BTN_START     = 7,   /* right hand - "Menu" on Xbox, "Options" on DualSense */
 	BTN_L3        = 8,   /* left stick click */
 	BTN_R3        = 9,   /* right stick click */
-	BTN_HOME      = 10,  /* right half - opens the Steam overlay */
+	BTN_HOME      = 10,  /* right hand - opens the Steam overlay */
 	GAMEPAD_BUTTON_COUNT = 11
 };
 
@@ -74,12 +74,12 @@ enum gamepad_hat {
  * below the main cluster (their C/Z).
  */
 enum extra_input {
-	/* left half: 3 */
+	/* left hand: 3 */
 	EXTRA_L_BUMPER   = 0,   /* LM, inboard of LB */
 	EXTRA_L_BACK_1   = 1,
 	EXTRA_L_BACK_2   = 2,
 
-	/* right half: 7 */
+	/* right hand: 7 */
 	EXTRA_R_BUMPER   = 3,   /* RM, inboard of RB */
 	EXTRA_R_BACK_1   = 4,
 	EXTRA_R_BACK_2   = 5,
@@ -95,10 +95,10 @@ enum extra_input {
 #define EXTRA_RIGHT_COUNT  7
 
 /* Capture is separate from the ten assignable extras: it has a fixed job,
- * sending whatever keystroke the host uses for a screenshot. Left half,
+ * sending whatever keystroke the host uses for a screenshot. Left hand,
  * matching where a Joy-Con puts it.
  */
-#define CAPTURE_IS_LEFT_HALF  1
+#define CAPTURE_IS_LEFT_HAND  1
 
 /* ---------------------------------------------------------------------
  * Analogue axes
@@ -113,8 +113,8 @@ enum gamepad_axis {
 /* ---------------------------------------------------------------------
  * Profiles
  *
- * Three, stored on each half, selected by the modifier button plus A, B or
- * Y. The modifier lives on the right half and is never reported to the
+ * Three, stored on each hand, selected by the modifier button plus A, B or
+ * Y. The modifier lives on the right hand and is never reported to the
  * host - switching happens entirely on the controller.
  */
 #define PROFILE_COUNT  3
@@ -143,12 +143,12 @@ enum interface_set {
 /* ---------------------------------------------------------------------
  * Handedness
  *
- * Per profile, not a mode. Undocked it decides which half's gyro drives
- * aiming, since each hand moves independently. Docked the halves are rigid
- * so both gyros see the same motion, and the preferred half's is used.
+ * Per profile, not a mode. Undocked it decides which hand's gyro drives
+ * aiming, since each hand moves independently. Docked the hands are rigid
+ * so both gyros see the same motion, and the preferred hand's is used.
  *
- * Both halves always send motion; the assembling device picks. The
- * alternative - only the active half transmitting - would need a round
+ * Both hands always send motion; the assembling device picks. The
+ * alternative - only the active hand transmitting - would need a round
  * trip whenever handedness changed, for no saving.
  */
 enum handedness {
