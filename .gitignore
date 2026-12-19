@@ -1,0 +1,23 @@
+
+# Datasheets, kept local
+[Dd]ata[Ss]heets/
+datasheets/
+
+# Build outputs
+build/
+*.vcd
+*.vvp
+*.asc
+*.blif
+fpga/**/*.json
+fpga/**/*.bin
+
+# KiCad temp and backup files
+*-backups/
+*.kicad_prl
+fp-info-cache
+*.lck
+
+# OS junk
+.DS_Store
+Thumbs.db
