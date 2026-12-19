@@ -1,0 +1,99 @@
+#pin constraints for top_up5k on the iCE40UP5K-B-EVN breakout board.
+#
+#this is the DEV BOARD file, not the final PCB. the breakout's pinout is
+#fixed by the board, so nothing here waits on layout. the final PCB gets its
+#own .pcf once routing is done and pins can be chosen to shorten traces.
+#
+#rebuilt 2026-12-19 from session records after the original was lost before
+#it was pushed. the pin numbers are the ones that built cleanly on
+#2026-11-22 (15 pins constrained, 47% of LUTs, about 23 MHz against 12 MHz).
+#re-run the build once to confirm before trusting it on hardware.
+#
+#pin numbers are SG48 package pins, taken from the board user guide's own
+#schematic (FPGA-UG-02001-1.1 appendix A), which prints the die pad name and
+#the package pin side by side. the board SILKSCREEN prints the die pad name
+#only - "38B", "42B" - so the table below carries both, or the silkscreen
+#cannot be matched to this file.
+#
+#  signal          pin   pad           where
+#  clk_12mhz        35   IOT_46B_G0    on-board oscillator, via J51
+#  imu_sclk         27   IOT_38B       U6 PMOD pin 7,  also J2
+#  imu_mosi         26   IOT_39A       U6 PMOD pin 8,  also J2
+#  imu_miso         32   IOT_43A       U6 PMOD pin 9,  also J2
+#  imu_cs_n         31   IOT_42B       U6 PMOD pin 10, also J2
+#  adc_sclk         12   IOB_22A       J3 header C
+#  adc_mosi         21   IOB_23B       J3 header C
+#  adc_miso         13   IOB_24A       J3 header C
+#  adc_cs_n         20   IOB_25B_G3    J3 header C
+#  cart_a_pins[0]   19   IOB_29B       J3 header C
+#  cart_a_pins[1]   18   IOB_31B       J3 header C
+#  cart_b_pins[0]   11   IOB_20A       J3 header C
+#  cart_b_pins[1]   10   IOB_18A       J3 header C
+#  uart_tx_pin       9   IOB_16A       J3 header C, GND adjacent
+#  led_alive         6   IOB_13B       J3 header C, external led
+#
+#board jumpers that must be right or the design will not run:
+#  J51  shunted - connects the 12 MHz oscillator to the FPGA. open means no
+#       clock reaches the fabric and the board looks dead with no error
+#  J6   selects what iceprog talks to. shunted 1-2 and 3-4 for a direct
+#       configuration of the FPGA; in its shipped position iceprog programs
+#       the SPI flash instead
+#  J7   isolates the flash CSn - leave as shipped unless the flash is
+#       contending with a fabric pin
+#
+#J2 and J3 ship unpopulated. headers have to be soldered before anything
+#below J2/J3 can be reached. U6, the PMOD socket, is fitted.
+#
+#bank 0 (IOT_) and bank 2 (IOB_) are both at 3.3 V on this board, which
+#matches the ICM-45686 Click and the MCP3204.
+#
+#nextpnr's PCF parser only accepts a comment that starts the line. a
+#trailing comment after a set_io is a parse error, which is why the pad
+#names live in the table above and not beside each constraint.
+
+#clock. not a choice: ICE_CLK is hard-wired to IOT_46B_G0. it must be a
+#global buffer input, and the four on this package are 20 (G3), 35 (G0),
+#37 (G1) and 44 (G6)
+set_io clk_12mhz 35
+
+#imu spi, on the four FREE pins of the U6 PMOD socket. the socket's other
+#row - U6 1-4 - is the configuration flash bus (ICE_SS/MOSI/MISO/SCK) and is
+#not available to the fabric. these four pads are also brought out on J2, so
+#a PMOD cable and flying leads are interchangeable without re-synthesising
+set_io imu_sclk 27
+set_io imu_mosi 26
+set_io imu_miso 32
+set_io imu_cs_n 31
+
+#adc spi, on J3 "header C", deliberately a different connector from the imu
+#bus. a jumper that slips one position inside a header is a silent miswire;
+#one that slips to another header is visible.
+#adc_cs_n lands on a GBIN pad. spent on a chip select because keeping the
+#bus contiguous on the header is worth more than a clock input we do not
+#need - 37 and 44 are still free if that ever changes
+set_io adc_sclk 12
+set_io adc_mosi 21
+set_io adc_miso 13
+set_io adc_cs_n 20
+
+#cartridge hardware ids, two pins per receptacle. slow signals, so placement
+#is free - grouped only so a four-wire run reaches them.
+#iCE40 inputs carry a pull-up by default, which is what cartridge_id
+#assumes: a floating pin reads 1 and decodes as ID_NONE. on the bench,
+#jumper a pin to GND to assert its bit
+set_io cart_a_pins[0] 19
+set_io cart_a_pins[1] 18
+set_io cart_b_pins[0] 11
+set_io cart_b_pins[1] 10
+
+#uart to the ESP32, 1 Mbaud. GND sits adjacent on J3 so the Saleae ground
+#lead has somewhere short to land
+set_io uart_tx_pin 9
+
+#alive blink. this is an EXTERNAL led plus series resistor on a header pin,
+#not the board's RGB led. the RGB led sits on pins 39/40/41, which are not
+#ordinary IO - they are the constant-current open-drain driver outputs and
+#only respond to an SB_RGBA_DRV hard primitive. driving them from a plain
+#output reg produces no light and no error. a header pin keeps top_up5k.v
+#unchanged
+set_io led_alive 6
