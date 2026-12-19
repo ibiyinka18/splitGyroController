@@ -48,17 +48,21 @@ radio is what matters.
 
 ## Right hand — ESP32-S3
 
-30 of 39 assigned, with four genuine spares plus three strapping pins
+32 of 39 assigned, with four genuine spares plus three strapping pins
 (IO0, IO3, IO46). `FPGA_PWR_EN` took the fourth strapping pin and the two
 charger status lines took two of the six spares. The RGB status LED will
 take two more of the four once its pins are chosen - see Open.
 
-The seven extra inputs are **not** here. They go to the FPGA, which has
+Six of the seven extra inputs, the four face and two rear buttons, are
+**not** here. The seventh, the extra bumper `BTN_RM`, stays on the
+microcontroller beside `BTN_RB`. The six go to the FPGA, which has
 eighteen pins free on the same board and is already running a debounced
 scanner for the cartridge lines — so this is the same block with more
 inputs rather than new logic. Fingers will not notice the extra millisecond
 of riding the serial link that already exists, and leaving the
 microcontroller at 33 of 39 was a closed fit rather than a comfortable one.
+
+This table is the PCB plan. The dev board overlay receives the FPGA UART on GPIO18 rather than GPIO10, and the two are meant to differ.
 
 | GPIO | Signal | Note |
 |---|---|---|
@@ -153,7 +157,7 @@ knows this specific device. A keystroke needs no such knowledge.
 
 ## Left hand — ESP32-S3
 
-27 of 39 assigned. Comfortable, because its buttons live on cartridges.
+29 of 39 assigned. Comfortable, because its buttons live on cartridges.
 
 The three power-management signals carry the same numbers as the right
 hand's, deliberately: both hands run identical FPGA power chains and
@@ -184,8 +188,10 @@ rather than two.
 | 35 | `BTN_BACK_2` | rear |
 | 38 | `CHG_PGOOD` | open-drain, active low, 100k pull-up. Valid input supply present |
 | 39 | `CHG_STAT` | open-drain, active low, 100k pull-up. Cell is charging |
+| 43 | `UART0_TX` | console, on the programming pads |
+| 44 | `UART0_RX` | console, on the programming pads |
 | 45 | `FPGA_PWR_EN` | active high, 100k pulldown. Gates the whole quiet rail — see the right hand's section |
-| 36, 37, 40–48 | *spare* | less IO45 |
+| 0, 3, 36, 37, 40–42, 46–48 | *spare* | IO0, IO3 and IO46 are strapping pins; IO0 is also on a programming pad |
 
 ---
 
