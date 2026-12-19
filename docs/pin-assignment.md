@@ -1,6 +1,6 @@
 # Pin Assignment
 
-Draft, 2026-11-22. Every signal on both hands, with the strapping and
+Draft, 2026-11-22, updated 2026-12-19. Every signal on both hands, with the strapping and
 analogue-converter constraints applied, and the cartridge inputs on the FPGA
 where the architecture always said they belonged.
 
@@ -48,7 +48,10 @@ radio is what matters.
 
 ## Right hand — ESP32-S3
 
-27 of 39 assigned, with six genuine spares plus the four strapping pins.
+30 of 39 assigned, with four genuine spares plus three strapping pins
+(IO0, IO3, IO46). `FPGA_PWR_EN` took the fourth strapping pin and the two
+charger status lines took two of the six spares. The RGB status LED will
+take two more of the four once its pins are chosen - see Open.
 
 The seven extra inputs are **not** here. They go to the FPGA, which has
 eighteen pins free on the same board and is already running a debounced
@@ -74,7 +77,7 @@ microcontroller at 33 of 39 was a closed fit rather than a comfortable one.
 | 14 | `CHG_EN2` | both low is USB100, the safe default |
 | 15 | `MUX_ST` | input, open-drain; low means the dock is powering the rail |
 | 16 | `DOCK_DETECT` | |
-| 17 | `STATUS_LED` | |
+| 17 | `STATUS_LED` | one colour of the RGB status LED; the other two colours need a pin each - see Open |
 | 18 | `BTN_A` | |
 | 19 | `USB_DM` | fixed by silicon |
 | 20 | `USB_DP` | fixed by silicon |
@@ -85,24 +88,43 @@ microcontroller at 33 of 39 was a closed fit rather than a comfortable one.
 | 35 | `BTN_RM` | extra bumper, inboard |
 | 36 | `BTN_START` | |
 | 37 | `BTN_HOME` | |
-| 38 | *spare* | |
-| 39 | *spare* | |
+| 38 | `CHG_PGOOD` | open-drain, active low, 100k pull-up to the microcontroller's 3.3 V. Low means a valid input supply is present |
+| 39 | `CHG_STAT` | open-drain, active low, 100k pull-up. Low means the cell is charging. Needed alongside PGOOD because STAT alone reads identically for "charge complete" and "nothing plugged in" |
 | 40 | *spare* | |
 | 41 | *spare* | |
 | 42 | *spare* | |
 | 43 | `UART0_TX` | console — the only debug path on an assembled board |
 | 44 | `UART0_RX` | console |
-| 45 | *spare* | strapping, weak pull-down at reset |
+| 45 | `FPGA_PWR_EN` | active high, 100k pulldown. Drives the 1.2 V regulator's EN; the 3.3 V regulator follows it. Strapping pin, which is why it suits: it must read low at reset anyway, and its internal pulldown agrees with the external one, so the FPGA side stays off until firmware turns it on |
 | 46 | *spare* | strapping, weak pull-down at reset |
 | 47 | *spare* | |
 | 48 | `BTN_PROFILE` | the modifier; never reported to the host |
 | 0 | *spare* | strapping, weak pull-up — unsuitable for charger enables |
 | 3 | *spare* | strapping, floating; usable as ADC1_CH2 if a fourth analogue input is ever needed |
 
-**The parked gated-1.2 V option fits.** `IO45` or `IO46` would take it well:
-their weak pull-down at reset means the FPGA stays unpowered until firmware
-asserts the enable, which is the correct default rather than a tolerated
-one.
+### The FPGA's power is switched by the microcontroller
+
+`FPGA_PWR_EN` on `IO45` drives the EN pin of the 1.2 V regulator, and the
+3.3 V regulator's EN is tied to the 1.2 V output, so it follows. One pin
+therefore powers the entire quiet rail — FPGA, oscillator, IMU, ADC and
+Hall sensor — and lowering it powers all of them down for sleep.
+
+`IO45` is the right pin rather than a tolerated one. It is a strapping pin
+that must read low at reset regardless, and its internal pull-down agrees
+with the external 100k, so the two cannot fight. The FPGA side stays off
+until firmware deliberately turns it on, which is the correct default.
+
+**Firmware rule: while `FPGA_PWR_EN` is low, every microcontroller pin
+connected to the FPGA, IMU or ADC must be an input or driven low.** Driving
+a pin high into an unpowered chip pushes current through its protection
+diodes and can partially power the chip through its own I/O — the same
+failure the dock's ground-first staggering exists to prevent, arriving here
+by a different route.
+
+Boot order: raise `FPGA_PWR_EN`, poll `V33_SENSE` until the quiet rail is
+up, release `CRESET_B`, then send the bitstream. `V33_SENSE` reads that
+rail and not the microcontroller's own precisely so this check means
+something.
 
 Note the stick click does **not** appear here either, for the same reason as
 the cartridge inputs: it arrives through the cartridge connector.
@@ -131,7 +153,12 @@ knows this specific device. A keystroke needs no such knowledge.
 
 ## Left hand — ESP32-S3
 
-24 of 39 assigned. Comfortable, because its buttons live on cartridges.
+27 of 39 assigned. Comfortable, because its buttons live on cartridges.
+
+The three power-management signals carry the same numbers as the right
+hand's, deliberately: both hands run identical FPGA power chains and
+identical chargers, so sharing the assignment keeps one firmware path
+rather than two.
 
 | GPIO | Signal | Note |
 |---|---|---|
@@ -146,7 +173,7 @@ knows this specific device. A keystroke needs no such knowledge.
 | 14 | `CHG_EN2` | |
 | 15 | `MUX_ST` | |
 | 16 | `DOCK_DETECT` | |
-| 17 | `STATUS_LED` | |
+| 17 | `STATUS_LED` | one colour of the RGB status LED; the other two colours need a pin each - see Open |
 | 18 | `BTN_LB` | standard bumper |
 | 19 | `USB_DM` | its own port carries data — the left hand's only wired path, for first flash and recovery |
 | 20 | `USB_DP` | |
@@ -155,7 +182,23 @@ knows this specific device. A keystroke needs no such knowledge.
 | 33 | `BTN_CAPTURE` | sends the host's screenshot keystroke |
 | 34 | `BTN_BACK_1` | rear |
 | 35 | `BTN_BACK_2` | rear |
-| 36–48 | *spare* | |
+| 38 | `CHG_PGOOD` | open-drain, active low, 100k pull-up. Valid input supply present |
+| 39 | `CHG_STAT` | open-drain, active low, 100k pull-up. Cell is charging |
+| 45 | `FPGA_PWR_EN` | active high, 100k pulldown. Gates the whole quiet rail — see the right hand's section |
+| 36, 37, 40–48 | *spare* | less IO45 |
+
+---
+
+## Programming pads
+
+Both motherboards carry a row of six pads: GND, 3V3, `UART0_TX`, `UART0_RX`,
+`IO0` and `EN`. With a 3.3 V serial adapter on them either hand can be
+flashed or recovered with nothing else attached. This matters most for the
+right hand, whose own USB-C port has no data pair and whose only other
+route is through the bridge.
+
+`IO0` stays a spare for this reason: it is the boot-mode strap the adapter
+pulls low to enter the bootloader.
 
 ---
 
@@ -210,8 +253,49 @@ rather than left to wherever 3.3 V happens to be nearest.
 
 ## Open
 
-- **The `.pcf` files**, once the boards are laid out.
-- **Whether the gated-1.2 V enable is taken.** It fits on IO45 or IO46; the
-  question is whether powering the FPGA down when idle is worth the firmware.
+- **The final PCB `.pcf` files**, once the boards are laid out. The dev
+  board's constraints are written: `fpga/top/up5k_evn.pcf`.
+- **The RGB status LED's other two pins.** The LED is a plain RGB part with
+  one microcontroller pin per colour, replacing the single-colour LED on
+  `IO17`. Two more pins per hand are needed and have not been picked. On the
+  right hand that takes the genuine spares from four to two.
 - **IO3 as a fourth analogue input.** Available, but it is a strapping pin
   that floats at reset, so whatever attaches must not disturb the boot mode.
+
+Closed: **the gated 1.2 V enable is taken**, on IO45. See the right hand's
+section.
+
+---
+
+## Resistor values that are not obvious
+
+Recorded with the reasoning so they are not silently reverted. The first
+and third were wrong in earlier drafts.
+
+**Charger RILIM is 1.62 kΩ, not 1.61 kΩ.** 1.61 kΩ is not a standard E96
+value, so it does not exist to buy. With KILIM at 1610 AΩ typical, 1.62 kΩ
+sets the input current limit to 994 mA.
+
+**Dock signals get 1 kΩ in series.** `DOCK_DETECT`, `DOCK_UART_TX` and
+`DOCK_UART_RX` each, on both hands. They cross a hot-pluggable contact into
+a device that may be unpowered, and the resistor limits what can flow
+through the far side's protection diodes in the instant before its ground
+is established. The USB pair deliberately gets none — series resistance
+there would disturb the differential impedance, and USB is specified to be
+hot-plugged. This is what lets the dock raise only its ground contacts
+instead of staggering every signal.
+
+**The mux divider is 330 kΩ / 100 kΩ, not 3.3 MΩ / 1 MΩ.** The ratio is
+unchanged, so the undervoltage threshold stays at 4.30 V. The reason to
+drop two decades is leakage: the TPS2116's PR1 pin can leak up to 0.1 µA,
+which across megohm resistors shifts the threshold by roughly 0.3 V. The
+divider is powered from USB and never from the battery, so the megohm
+values were saving nothing worth having.
+
+**The over-voltage switch divider is 75 kΩ over 20 kΩ.** The WS3222D on
+each USB-C input compares its OVLO pin with 1.2 V, so the cutoff is
+1.2 V x (1 + 75 / 20) = 5.7 V, and 5.47 to 5.93 V across the reference and
+resistor tolerances. That keeps the power mux behind it under its 6 V
+absolute maximum. The top resistor goes to the switch's input, not its
+output: sensing the output would let the switch turn itself back on the
+moment it cut off.

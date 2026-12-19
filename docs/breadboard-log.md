@@ -1,0 +1,181 @@
+# Breadboard Validation Log
+
+Tracks live status of the 17 subsystems that must be validated before the
+boards are ordered. The README is the source of truth for the design; this
+file is the record of what has actually been tested.
+
+Status values: `Not started` / `In progress` / `Sim verified` / `Blocked` / `Passed`
+
+`Sim verified` means the testbench passes but it has never run on hardware.
+That distinction matters: the IMU byte-order bug passed simulation because
+the fake device encoded the same wrong assumption the design did.
+
+> **Recovery note, 2026-12-19.** The development machine failed in December
+> 2026 and this file had not been pushed. It was rebuilt from a copy saved on
+> 2026-11-22 plus session records. Anything marked *(not recovered)* existed
+> in the lost version and could not be reconstructed.
+
+| # | Subsystem | Status | Last updated | Notes |
+|---|---|---|---|---|
+| 1 | FPGA-to-IMU SPI communication | **Passed** | 2026-11-04 | TX verified with the analyser; RX verified from a 21,237-sample capture - accel magnitude 4137 against 4096 for 1g. Byte-order bug found and fixed from that data |
+| 2 | Complementary filter (RTL) | Sim verified | 2026-11-09 | gyro_bias, cordic_atan2 and complementary_filter all pass their testbenches. Did not fit the HX1K; in the UP5K top level at 47% utilisation, awaiting hardware |
+| 3 | FPGA-to-ESP32 UART communication | **Passed** | 2026-11-04 | 621 valid packets read on the Mac, 1 checksum fail, 207 Hz. Since raised to 1 Mbaud, which needs re-confirming on hardware |
+| 4 | USB HID dongle enumeration | Not started | — | Firmware unwritten |
+| 5 | Wired docked HID from the right half | Not started | — | Firmware unwritten |
+| 6 | ESP-NOW from each half to the dongle | Not started | — | Firmware unwritten |
+| 7 | Right-to-left control channel | Not started | — | Firmware unwritten |
+| 8 | Joystick ADC acquisition | Sim verified | 2026-11-09 | adc_controller passes against a datasheet-derived MCP3204 model. MCP3204 and KY-023 both on hand, so this is testable now |
+| 9 | Hall-effect trigger sensing | Not started | — | DRV5055A1QLPG x12 on hand - the real part, not a proxy. Testable now |
+| 10 | Digital button scanning | Not started | — | ESP32 firmware, not RTL. Tactile switches on hand |
+| 11 | Dock-contact charging | Not started | — | Pogo pair and TP4056 on hand. Proves the handoff only; power-path behaviour needs the real charger |
+| 12 | Cartridge-detection logic | Sim verified | 2026-11-09 | cartridge_id passes; needs four jumper wires to confirm on hardware |
+| 13 | FPGA configuration by the ESP32 | Not started | — | UP5K board on hand, so unblocked. CRESET_B at J11, CDONE at J28, SPI via the U6 PMOD socket |
+| 14 | Profile storage and switching | Not started | — | Firmware unwritten |
+| 15 | Pairing | Not started | — | Needs the third ESP32 for the dongle side |
+| 16 | Keyboard-and-mouse profile | Not started | — | Firmware unwritten |
+| 17 | Flashing routes for both halves | Not started | — | Needs the real boards |
+
+---
+
+## Open work items
+
+**Packet format item** *(start of this entry not recovered)*. The surviving
+text ends: "...the link silently desyncs." Touches: `sensor_packet.v` and its
+testbench, `fpga_link.c`.
+
+**Config protocol.** Reachable two ways and both have to work: over USB
+directly when wired, and relayed through the dongle over ESP-NOW when not.
+Unwritten.
+
+**Bitstream packaging.** A build step that turns the FPGA bitstream into
+something the firmware can embed and stream out at boot. Without it there
+is no mechanism behind subsystem 13, only a `.bin` sitting in `build/`.
+
+Items W14 and W15 *(not recovered)*.
+
+---
+
+## Measurements still owed
+
+**FPGA current draw.** The battery capacity is provisional because this has
+never been measured, and the datasheet cannot settle it: FPGA-DS-02008-2.4
+Table 4.6 has a Typ column only - no Max anywhere, and no VCC_PLL row at
+all - taken at 0 MHz with a blank pattern and outputs tri-stated, which is
+not an operating budget. Two footnotes that do bite: slave SPI mode, which
+this design uses, may draw 25% more than the quoted master-SPI figures, and
+higher decoupling capacitance raises the 12 mA core startup peak.
+
+The best real figure available is third-party measured data
+(github.com/tinyvision-ai-inc/ice40_power, Joulescope on the core rail):
+the internal oscillator at 12 MHz driving a 24-bit counter draws 645 uA.
+Working budget is 5 mA on the 1.2 V rail, expecting to measure 1-3 mA.
+
+Measure the FPGA alone first, through the breakout's sense test points,
+then whole-hand draw on the bench PSU. Estimated draw of 80-150 mA gives
+roughly 8-15 h from 1200 mAh as a naive figure, and the measurement
+replaces it.
+
+**ESP-NOW jitter distribution**, with two transmitters live. This sets the
+fast hand's report rate, which is bounded by jitter rather than throughput -
+see the rate discussion in `firmware/common/chunk.h`.
+
+**Cartridge seating height.** The cartridge spring pin (Same Sky
+CPG-14-SMT-B) compresses only 0.5-0.7 mm, so the printed pocket has to seat
+the cartridge within about a quarter millimetre. Check on the first printed
+pocket.
+
+**Dock contact cycle test.** 500 dock and undock cycles on the bridge pins
+(Same Sky CPG-05-TH-B), checking contact resistance before and after.
+
+---
+
+## Claims to verify before relying on them
+
+| # | Claim | Why it matters |
+|---|---|---|
+| V1 | SDL's controller GUID encodes bus type, so USB and BLE may need separate mapping entries | decides how many mappings to submit |
+| V2 | Zephyr's USB HID device stack works on the ESP32-S3 | the whole dongle depends on it - test early. ESP-NOW itself is already confirmed; the official Zephyr sample builds for this exact board |
+| V3 | ADC2 is unusable while the WiFi radio is active on the S3 | assumed from ESP32 behaviour rather than measured on the S3. It is why the triggers sit on ADC1, and the README states it as fact |
+| V4 | MCP320x maximum SPI clock at 3.3 V | sets CLK_DIV for the ADC bus |
+
+---
+
+## Session log
+
+Newest entry first. One entry per work session: what was attempted, what
+passed or failed, what's next.
+
+## 2026-12-19
+
+Recovery session. Development Mac failed; nothing after the 2026-11-22 push
+survived on disk. Repository re-cloned onto a Windows machine. `.gitignore`
+recreated (it had never been pushed). This log rebuilt as described in the
+recovery note at the top.
+
+Lost and to be redone:
+- the KiCad project for the right motherboard. The power sheet was complete
+  and passing ERC with 0 errors and 0 warnings; the FPGA sheet had been
+  started. Full netlist survives in the design notes, so this is a redraw.
+- `CLAUDE.md` and the local datasheet folder (both ignored, both replaceable).
+
+To check against the repository: whether `fpga/top/up5k_evn.pcf` and the
+board switch in `fpga/top/build.sh` were in the last push.
+
+## 2026-11-22 to 2026-11-30 (reconstructed from session records)
+
+- Wrote `fpga/top/up5k_evn.pcf` for the iCE40UP5K-B-EVN from the board user
+  guide's schematic. Clock on pin 35 (needs J51 shunted). IMU SPI on the four
+  free U6 PMOD pins 27/26/32/31, ADC SPI on J3 pins 12/21/13/20, cartridge
+  IDs on 19/18/11/10, UART TX on 9, external alive LED on 6.
+- `build.sh` became a board switch: `up5k` (default) or `icestick`, with an
+  optional `prog`. Both targets built with no board attached. UP5K: 2516 of
+  5280 LUTs (47%), 21.5 to 23 MHz against a 12 MHz requirement.
+- Soldered headers onto the UP5K breakout. Continuity checked on the PMOD
+  socket pins. Still owed before first power-up: continuity sweep on J3, J2,
+  header A and J1, and a check that no rail is shorted to ground.
+- Closed the dock mechanism (magnets, spring pins on the bridge only, ground
+  pins raised so ground makes first) and the cartridge mechanism (push down,
+  magnet seats, twist-lock ring; spring pins in the motherboard pocket, flat
+  pads on the cartridge). Details in the README.
+- Power chain fixed and drawn: USB-C, WS3222D over-voltage protection,
+  TPS2116 mux, BQ24074 charger, TLV755 regulators for 1.2 V and two 3.3 V
+  rails. Details in the README.
+- Nothing new was validated on hardware in this period, so the status table
+  above is unchanged from 2026-11-09.
+
+## 2026-11-02
+
+Built out the rest of the FPGA pipeline and got the first hardware run.
+
+Written and simulation-verified this session:
+- `gyro_bias` - zero-rate offset removal with stillness-detected auto-recal
+- `cordic_atan2` - atan2 with no multiplier, 16 vectors checked against real
+  atan2 across all four quadrants, worst error 0.022 deg
+- `complementary_filter` - gyro/accel fusion, one shift for the blend
+- `uart_tx` + `sensor_packet` - 21-byte framed packet at 200 Hz
+
+Bugs found and fixed:
+- `imu_controller` was free-running at 9.6 kHz instead of the 800 Hz ODR,
+  which would have flooded the uart 4x over its capacity. Added a WAIT_SAMPLE
+  state paced off a timer that runs start-of-read to start-of-read; measured
+  800.0 Hz exactly afterwards.
+- `sensor_packet` resent byte 0 forever: uart_tx drops tx_busy and raises
+  tx_done on the same edge, so an if/else on those always took the first arm.
+  Split into a `byte_pending` flag.
+- Decimation only counted samples arriving while idle, so samples landing
+  mid-packet were lost from the count and the output rate was wrong.
+- `top.v` read `packer.byte_index` as a hierarchical reference. Legal in
+  simulation, but yosys created an undriven wire of that literal name, so the
+  heartbeat LED never toggled. Replaced with a `packet_sent` output port.
+
+Hardware state: iCEstick flashed, D5 heartbeat blinking, analyser confirms
+SCLK at 1 MHz, correct CS framing and the right config bytes on MOSI with no
+IMU attached. Receive path still unproven.
+
+Resource note: the full design needs ~1700 LUTs against the HX1K's 1280, so
+`gyro_bias`, `cordic_atan2` and `complementary_filter` are left out of the
+iCEstick build (pitch/roll transmit as zero). iCE40UP5K-B-EVN ordered; it has
+the same 12 MHz clock so no parameter changes are needed.
+
+Still outstanding: `gyro_bias` has no testbench. Subsystem 10 (cartridge
+detection) not started.
