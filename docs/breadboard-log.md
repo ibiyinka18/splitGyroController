@@ -1,8 +1,9 @@
 # Breadboard Validation Log
 
-Tracks live status of the 17 subsystems that must be validated before the
-boards are ordered. The README is the source of truth for the design; this
-file is the record of what has actually been tested.
+Tracks live status of the 21 subsystems that must be validated before the
+boards are ordered, numbered as in the README's Validation Plan. The README
+is the source of truth for the design; this file is the record of what has
+actually been tested.
 
 Status values: `Not started` / `In progress` / `Sim verified` / `Blocked` / `Passed`
 
@@ -33,7 +34,11 @@ the fake device encoded the same wrong assumption the design did.
 | 14 | Profile storage and switching | Not started | — | Firmware unwritten |
 | 15 | Pairing | Not started | — | Needs the third ESP32 for the dongle side |
 | 16 | Keyboard-and-mouse profile | Not started | — | Firmware unwritten |
-| 17 | Flashing routes for both halves | Not started | — | Needs the real boards |
+| 17 | HID descriptor validation | Not started | — | Descriptors written, never run through a parser |
+| 18 | Flashing routes for both hands | Not started | — | Needs the real boards |
+| 19 | Native reading of the motion axes by a host | Not started | — | Expected result is that none will |
+| 20 | Dock contact life | Not started | — | 500 cycles. Needs the dock contacts, not on hand |
+| 21 | Cartridge seating | Not started | — | Needs the cartridge contacts and a printed pocket |
 
 ---
 
@@ -112,10 +117,11 @@ survived on disk. Repository re-cloned onto a Windows machine. `.gitignore`
 recreated (it had never been pushed). This log rebuilt as described in the
 recovery note at the top.
 
-Lost and to be redone:
-- the KiCad project for the right motherboard. The power sheet was complete
-  and passing ERC with 0 errors and 0 warnings; the FPGA sheet had been
-  started. Full netlist survives in the design notes, so this is a redraw.
+Lost with the Mac:
+- the KiCad project for the right motherboard. The power sheet has since been
+  redrawn from the netlist in `docs/schematic-right-motherboard.md` and passes
+  the rule check with 0 errors and 0 warnings. The FPGA sheet had been started
+  and is still to be redrawn.
 - `CLAUDE.md` and the local datasheet folder (both ignored, both replaceable).
 
 To check against the repository: whether `fpga/top/up5k_evn.pcf` and the
