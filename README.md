@@ -453,7 +453,7 @@ Validation is carried out on development boards and prototype parts before any c
 |---|---|---|
 | iCE40UP5K-B-EVN breakout | 1 | Stands in for the final UP5K SG48. Same chip family, so pin constraint work largely transfers |
 | ESP32-S3-DevKitC-1-N8R8 | 3 | Two hands and the dongle. Stand in for the ESP32-S3-MINI-1-N8. The dev boards carry octal PSRAM, so they expose fewer free GPIOs than the production module will |
-| MikroE 6DOF IMU 27 Click | 2 | ICM-45686, headers pre-soldered, COMM SEL set to SPI. The sensor pipeline is already validated on these |
+| MikroE 6DOF IMU 27 Click | 2 | ICM-45686, headers pre-soldered, COMM SEL set to SPI. Passed on hardware: SPI reads from the sensor, and the UART packet stream as read on a computer, before the link was raised to 1 Mbaud. Simulation only so far: gyro bias, CORDIC tilt and the complementary filter |
 | MCP3204-CI/P | 1 | 14-PDIP. The 12-bit part that ships, so ADC framing is validated against the real device |
 | MCP3008 | 2 | 10-bit. Useful for SPI bus bring-up only; its framing differs from the part that ships |
 | KY-023 joystick module | 1 | Potentiometer. Exercises the ADC path but not the TMR sensor that ships |
