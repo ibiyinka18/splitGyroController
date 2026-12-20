@@ -16,8 +16,9 @@ verified in simulation and go in when the UP5K board arrives.
 
 Raw sensor data is the right thing for bring-up anyway - the point of this
 build is proving spi, the imu and the uart work on real silicon, and
-unmodified readings are the clearest evidence of that. The packet format is
-final either way, so the esp32 parser will not have to change.
+unmodified readings are the clearest evidence of that. The packet format is the
+same one the full design sends, so the esp32 parser works with either build.
+There is no adc or button scanner here, so those fields are sent as idle.
 */
 module top (
     input  wire clk_12mhz,
@@ -129,9 +130,12 @@ module top (
         .miso    (spi_miso)
     );
 
+    //no adc on this board. a stick rests at mid-scale, so that is what an
+    //unread one reports
+    localparam [11:0] STICK_IDLE = 12'd2048;
 
     sensor_packet #(
-        .DECIMATE (4)                       //800 Hz in, 200 Hz of packets out
+        .DECIMATE (4)                     //800 Hz in, 200 Hz of packets out
     ) packer (
         .clk          (clk_12mhz),
         .rst_n        (rst_n),
@@ -148,7 +152,13 @@ module top (
         .is_still     (1'b0),
         .cart_a       (cart_a),
         .cart_b       (cart_b),
-        .tx_byte      (uart_byte),
+        .stick_a_x    (STICK_IDLE),
+        .stick_a_y    (STICK_IDLE),
+        .stick_b_x    (STICK_IDLE),
+        .stick_b_y    (STICK_IDLE),
+        .cart_digital (8'd0),
+        .extras       (6'd0),
+        .tx_byte     (uart_byte),
         .tx_start     (uart_start),
         .tx_busy      (uart_busy),
         .tx_done      (uart_done),

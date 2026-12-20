@@ -12,9 +12,9 @@ Bit order is LSB first, the opposite of SPI.
 */
 module uart_tx #(
     //12 MHz / 1 Mbaud = 12 exactly, so there is no baud error at all. 115200
-    //would be 104.17 -> 104, which works, but a 21-byte packet takes 1.82 ms
+    //would be 104.17 -> 104, which works, but a 31-byte packet takes 2.69 ms
     //at that rate and would rival the radio hop in the latency budget. at
-    //1 Mbaud the same packet is 0.21 ms
+    //1 Mbaud the same packet is 0.31 ms
     parameter CLKS_PER_BIT = 12
 ) (
     input  wire       clk,

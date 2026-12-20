@@ -1,7 +1,18 @@
 /* Serialises one sensor sample into a framed packet and feeds it to uart_tx.
 
-    0xAA 0x55 | seq | status | 12 raw bytes | 4 angle bytes | xor checksum
-       2      +  1  +   1    +     12       +      4        +     1   = 21 bytes
+    0xAA 0x55 | seq | status | 12 raw | 4 angle | 8 stick | 2 digital | xor
+       2      +  1  +   1    +   12   +    4    +    8    +     2     +  1  = 31
+
+Byte offsets. firmware/esp32-right/src/fpga_link.c decodes by these numbers,
+so the two files change together or the link silently stops decoding:
+     0-1   sync            16-17  pitch          24-25  stick_b_x
+     2     seq             18-19  roll           26-27  stick_b_y
+     3     status          20-21  stick_a_x      28     cart_digital
+     4-9   accel x,y,z     22-23  stick_a_y      29     extras
+    10-15  gyro x,y,z                            30     checksum
+
+Both receptacles' sticks are always sent. The cartridge ids in the status byte
+say which of them mean anything.
 
 The two sync bytes exist because a uart stream has no inherent packet
 boundary. Drop one byte and the receiver reads the tail of one sample and the
@@ -19,7 +30,7 @@ ICM-45686 returns them in.
 
 Sending is decimated: the filter runs at the full 800 Hz sample rate because
 oversampling helps the maths, but only every DECIMATE-th result is
-transmitted. At 200 Hz this is ~42 kbps, a small fraction of the 1 Mbaud
+transmitted. At 200 Hz this is ~62 kbps, a small fraction of the 1 Mbaud
 HID reports at around 250 Hz anyway so a faster link would gain nothing
 end to end.
 */
@@ -41,7 +52,17 @@ module sensor_packet #(
     input  wire        calibrated,
     input  wire        is_still,
     input  wire [1:0]  cart_a,             //receptacle A id, 11 = nothing inserted
-    input  wire [1:0]  cart_b,             //receptacle B, tied to 11 on the right half
+    input  wire [1:0]  cart_b,             //receptacle B, tied to 11 on the right hand
+
+    //raw ADC counts, 0-4095. centring and scaling happen on the ESP32
+    input  wire [11:0] stick_a_x,
+    input  wire [11:0] stick_a_y,
+    input  wire [11:0] stick_b_x,
+    input  wire [11:0] stick_b_y,
+
+    //debounced, 1 = pressed. the pins are active low, so the scanner inverts
+    input  wire [7:0]  cart_digital,       //[3:0] receptacle A lines, [7:4] receptacle B
+    input  wire [5:0]  extras,             //right hand: [1:0] rear, [5:2] face. 0 on the left
 
     //to uart_tx
     output reg  [7:0]  tx_byte,
@@ -63,7 +84,7 @@ module sensor_packet #(
 
     localparam SYNC0       = 8'hAA;
     localparam SYNC1       = 8'h55;
-    localparam PACKET_LEN  = 21;
+    localparam PACKET_LEN  = 31;
 
     //snapshot taken when a sample is accepted, so the packet is internally
     //consistent even though new samples keep arriving while it goes out
@@ -127,9 +148,16 @@ module sensor_packet #(
                     pkt[16] <= pitch[15:8];     pkt[17] <= pitch[7:0];
                     pkt[18] <= roll[15:8];      pkt[19] <= roll[7:0];
 
-                    //xor of bytes 2..19, i.e. everything after the sync and
+                    pkt[20] <= {4'd0, stick_a_x[11:8]};  pkt[21] <= stick_a_x[7:0];
+                    pkt[22] <= {4'd0, stick_a_y[11:8]};  pkt[23] <= stick_a_y[7:0];
+                    pkt[24] <= {4'd0, stick_b_x[11:8]};  pkt[25] <= stick_b_x[7:0];
+                    pkt[26] <= {4'd0, stick_b_y[11:8]};  pkt[27] <= stick_b_y[7:0];
+                    pkt[28] <= cart_digital;
+                    pkt[29] <= {2'b00, extras};
+
+                    //xor of bytes 2..29, i.e. everything after the sync and
                     //before the checksum itself
-                    pkt[20] <= seq
+                    pkt[30] <= seq
                              ^ status
                              ^ accel_x[15:8] ^ accel_x[7:0]
                              ^ accel_y[15:8] ^ accel_y[7:0]
@@ -138,7 +166,12 @@ module sensor_packet #(
                              ^ gyro_y[15:8]  ^ gyro_y[7:0]
                              ^ gyro_z[15:8]  ^ gyro_z[7:0]
                              ^ pitch[15:8]   ^ pitch[7:0]
-                             ^ roll[15:8]    ^ roll[7:0];
+                             ^ roll[15:8]    ^ roll[7:0]
+                             ^ {4'd0, stick_a_x[11:8]} ^ stick_a_x[7:0]
+                             ^ {4'd0, stick_a_y[11:8]} ^ stick_a_y[7:0]
+                             ^ {4'd0, stick_b_x[11:8]} ^ stick_b_x[7:0]
+                             ^ {4'd0, stick_b_y[11:8]} ^ stick_b_y[7:0]
+                             ^ cart_digital  ^ {2'b00, extras};
 
                     seq        <= seq + 1'b1;
                     byte_index   <= 5'd0;

@@ -5,11 +5,11 @@
 
 LOG_MODULE_REGISTER(fpga_link, LOG_LEVEL_INF);
 
-#define PACKET_LEN 21
+#define PACKET_LEN 31	/* must match PACKET_LEN in sensor_packet.v */
 #define SYNC0      0xAA
 #define SYNC1      0x55
 
-/* Two packets of slack. At 200 Hz the parser has 5 ms to drain a 21-byte
+/* Two packets of slack. At 200 Hz the parser has 5 ms to drain a 31-byte
  * packet, so this only has to cover a scheduling hiccup, not a backlog.
  */
 #define RX_RING_SIZE 64
@@ -73,7 +73,7 @@ int fpga_link_init(const struct device *uart)
 }
 
 /* ------------------------------------------------------------------ */
-/* Thread side: hunt for the sync pattern, collect 21 bytes, validate. */
+/* Thread side: hunt for the sync pattern, collect 31 bytes, validate. */
 
 enum parse_state { WAIT_SYNC0, WAIT_SYNC1, COLLECT };
 
@@ -119,6 +119,16 @@ static void decode(struct sensor_packet *o)
 	o->gyro_z  = be16(&pkt[14]);
 	o->pitch   = be16(&pkt[16]);
 	o->roll    = be16(&pkt[18]);
+
+	/* 12-bit counts in 16-bit fields, so the sign bit is never set */
+	o->stick_a_x = (uint16_t)be16(&pkt[20]);
+	o->stick_a_y = (uint16_t)be16(&pkt[22]);
+	o->stick_b_x = (uint16_t)be16(&pkt[24]);
+	o->stick_b_y = (uint16_t)be16(&pkt[26]);
+
+	o->cart_a_lines = pkt[28] & 0x0F;
+	o->cart_b_lines = pkt[28] >> 4;
+	o->extras       = pkt[29] & 0x3F;
 
 	/* The sequence counter exists so gaps are visible rather than silently
 	 * smoothing over missing samples.

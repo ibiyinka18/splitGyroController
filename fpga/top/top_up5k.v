@@ -185,6 +185,10 @@ module top_up5k (
     wire [7:0] uart_byte;
     wire       uart_start, uart_busy, uart_done, pkt_dropped, packet_sent;
 
+    //idle until the adc sequencer and the button scanner exist. a stick rests
+    //at mid-scale, so that is what an unread one reports
+    localparam [11:0] STICK_IDLE = 12'd2048;
+
     sensor_packet #(
         .DECIMATE (4)                   //800 Hz in, 200 Hz of packets out
     ) packer (
@@ -195,6 +199,9 @@ module top_up5k (
         .pitch(pitch),     .roll(roll),
         .calibrated(calibrated), .is_still(is_still),
         .cart_a(cart_a),   .cart_b(cart_b),
+        .stick_a_x(STICK_IDLE), .stick_a_y(STICK_IDLE),
+        .stick_b_x(STICK_IDLE), .stick_b_y(STICK_IDLE),
+        .cart_digital(8'd0), .extras(6'd0),
         .tx_byte(uart_byte), .tx_start(uart_start),
         .tx_busy(uart_busy), .tx_done(uart_done),
         .dropped(pkt_dropped), .packet_sent(packet_sent)

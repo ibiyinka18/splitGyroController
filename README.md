@@ -402,7 +402,7 @@ Each subsystem will be prototyped and tested before the custom PCBs are designed
 
 1. FPGA-to-IMU SPI communication
 2. Complementary filter implementation in RTL
-3. FPGA-to-ESP32 UART communication at 1 Mbaud. The 21-byte packet takes 1.82 ms at 115200, which rivals the radio hop and would dominate the latency budget; 1 Mbaud divides exactly into the 12 MHz clock, so there is no baud error to tolerate
+3. FPGA-to-ESP32 UART communication at 1 Mbaud. The 31-byte packet takes 2.69 ms at 115200, which rivals the radio hop and would dominate the latency budget; 1 Mbaud divides exactly into the 12 MHz clock, so there is no baud error to tolerate
 4. USB HID dongle enumeration and reporting (BLE Composite HID deferred to a fallback)
 5. Wired docked HID from the right hand, including handover away from the dongle
 6. ESP-NOW from each hand to the dongle, the primary input path
