@@ -15,7 +15,7 @@ filters got atan2(accel_x, accel_z).
 The tracking checks spin the chip at a steady rate about each axis, feeding
 the matching gyro rate and gravity vector into a real complementary_filter.
 With the signs right the fused angle stays on the true one. With the accel
-sign flipped it lags by tens of degrees within half a second.
+sign flipped it is about 15 degrees off within half a second.
 
 $sin and $cos here are simulation only.
 */

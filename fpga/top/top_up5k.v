@@ -1,5 +1,5 @@
 `timescale 1ns/1ps
-/* Top level for the iCE40UP5K, left half.
+/* Top level for the iCE40UP5K, left hand.
 
 The complete pipeline, unlike top.v which is the cut-down iCEstick build:
 
@@ -14,8 +14,8 @@ MCP320x tops out around 1-2 MHz against the IMU's 24, so sharing would both
 force the IMU down to the ADC's rate and put conversions in contention with
 sensor bursts. Two instances cost a few hundred LUTs on a part with room.
 
-This is the left half: two cartridge receptacles, so four ADC channels and
-two id readers. The right half differs only in instantiating cartridge_id
+This is the left hand: two cartridge receptacles, so four ADC channels and
+two id readers. The right hand differs only in instantiating cartridge_id
 once and tying cart_b to NONE, and in reading two ADC channels rather than
 four.
 

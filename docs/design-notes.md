@@ -2,6 +2,42 @@
 
 A short debrief after each piece of work, newest first.
 
+## 2026-12-20: pitch and roll each get their own tilt
+
+Status: simulation only. `tilt_angles_tb` passes 10 of 10, and the UP5K build
+passes timing. Not yet run on hardware.
+
+**What it is.** Each complementary filter corrects one gyro axis against the
+tilt about that same axis. Both filters had been fed atan2(accel_x, accel_z),
+the tilt about Y, so pitch was corrected against the wrong axis. Now pitch
+uses atan2(accel_y, accel_z) and roll uses atan2(-accel_x, accel_z). The signs
+come from the ICM-45686 datasheet, section 11.1: right-handed axes, and +1 g on
+Z when lying flat. Tipping about +Y swings gravity toward -X, hence the
+negation. -32768 is clamped before it is negated, since it has no positive
+value in 16 bits.
+
+**Worth remembering.** The bug sat in `top_up5k.v`, which has no testbench,
+so every module passed on its own. The test spins the chip at 90 deg/s with
+gyro and gravity worked out from the datasheet, and checks the fused angle
+against the true angle: within 3 LSB, about 0.02 deg. With the negation
+removed, the Y axis drifts 15.5 deg off in half a second.
+
+**Trade-off.** Two CORDICs rather than one shared. The second cost 539 cells,
+taking the build from 2447 to 2986 of 5280. That is far more than expected,
+probably because of the variable shifters, though not confirmed. Decision: keep
+two unless the chip passes about 75 percent, then share one, since a CORDIC
+uses 14 clocks of a sample period of about 15000.
+
+**Known limit.** Each tilt is measured against Z alone, so past 90 deg of
+pitch the roll tilt reads 180 instead of 0. Using atan2(-accel_x,
+sqrt(accel_y^2 + accel_z^2)) for roll would fix it, at the cost of a square
+root. Left as is, since the controller is rarely held upside down.
+
+**What breaks if it changes.** Flip either sign and the accel term pulls
+against the gyro, so the angle lags or settles at the wrong value. Mounting
+the chip rotated on the PCB changes which axes pair up. That mapping belongs
+in front of `tilt_angles`.
+
 ## 2026-12-19: sensor packet v2, 21 to 31 bytes
 
 Status: verified in simulation and compiled for both FPGA boards and the
