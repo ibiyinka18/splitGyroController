@@ -5,7 +5,7 @@ The complete pipeline, unlike top.v which is the cut-down iCEstick build:
 
     ICM-45686 --SPI--> imu_controller --> gyro_bias --+--> complementary_filter (pitch)
                                                       +--> complementary_filter (roll)
-    accel ------------------------------> cordic_atan2 -^
+    accel ------------------------------> tilt_angles --^
     MCP3204 ---SPI---> adc_controller ------------------+--> sensor_packet --> uart_tx
     cartridge ids ---> cartridge_id x2 -----------------+
 
@@ -136,16 +136,17 @@ module top_up5k (
         .out_valid(gyro_valid), .is_still(is_still), .calibrated(calibrated)
     );
 
-    //tilt from gravity. x_in is the axis gravity rests on when level, y_in
-    //the one it tips into, so this returns rotation about that pair
-    wire signed [15:0] accel_angle;
-    wire               cordic_done, cordic_busy;
+    //tilt from gravity, one angle per gyro axis. each filter has to be
+    //corrected against rotation about its own axis, so pitch and roll take
+    //different accel pairs
+    wire signed [15:0] tilt_x, tilt_y;
+    wire               tilt_done;
 
-    cordic_atan2 tilt (
+    tilt_angles tilt (
         .clk(clk_12mhz), .rst_n(rst_n),
         .start(gyro_valid),
-        .x_in(accel_z), .y_in(accel_x),
-        .angle(accel_angle), .done(cordic_done), .busy(cordic_busy)
+        .accel_x(accel_x), .accel_y(accel_y), .accel_z(accel_z),
+        .tilt_x(tilt_x), .tilt_y(tilt_y), .done(tilt_done)
     );
 
     wire signed [15:0] pitch, roll;
@@ -153,15 +154,15 @@ module top_up5k (
 
     complementary_filter filter_pitch (
         .clk(clk_12mhz), .rst_n(rst_n),
-        .sample_valid(cordic_done),
-        .gyro_rate(gyro_x), .accel_angle(accel_angle),
+        .sample_valid(tilt_done),
+        .gyro_rate(gyro_x), .accel_angle(tilt_x),
         .angle(pitch), .out_valid(pitch_valid)
     );
 
     complementary_filter filter_roll (
         .clk(clk_12mhz), .rst_n(rst_n),
-        .sample_valid(cordic_done),
-        .gyro_rate(gyro_y), .accel_angle(accel_angle),
+        .sample_valid(tilt_done),
+        .gyro_rate(gyro_y), .accel_angle(tilt_y),
         .angle(roll), .out_valid(roll_valid)
     );
 

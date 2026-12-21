@@ -41,6 +41,7 @@ case "$BOARD" in
             fpga/adc_controller/adc_controller.v
             fpga/complementary_filter/gyro_bias.v
             fpga/complementary_filter/cordic_atan2.v
+            fpga/complementary_filter/tilt_angles.v
             fpga/complementary_filter/complementary_filter.v
         )
         ;;
