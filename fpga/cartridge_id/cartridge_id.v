@@ -1,6 +1,6 @@
 /* Reads one cartridge receptacle's hardware-ID pins and reports a stable id.
 
-Handles a single receptacle. The left half has two and the right half one, so
+Handles a single receptacle. The left hand has two and the right hand one, so
 top.v instantiates this once or twice as the board needs rather than the
 module carrying a count it cannot know. Same idea as spi_master driving both
 the IMU and the ADC.

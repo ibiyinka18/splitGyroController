@@ -78,8 +78,8 @@ module sensor_packet #(
     //  [0] calibrated  [1] is_still  [3:2] cart_a  [5:4] cart_b  [7:6] spare
     //
     //a receptacle id of 11 means nothing is inserted, so presence needs no
-    //separate flag. the right half has only one receptacle and ties cart_b to
-    //11, which keeps one packet format across both halves
+    //separate flag. the right hand has only one receptacle and ties cart_b to
+    //11, which keeps one packet format across both hands
     wire [7:0] status = {2'b00, cart_b, cart_a, is_still, calibrated};
 
     localparam SYNC0       = 8'hAA;

@@ -33,8 +33,8 @@ module top (
     //are jumpered straight to 3.3V or GND; the real board needs pull-ups so an
     //empty receptacle reads 11.
     //
-    //the left half has two receptacles and the right half one, so this build
-    //wires both and the right half's top level would simply instantiate
+    //the left hand has two receptacles and the right hand one, so this build
+    //wires both and the right hand's top level would simply instantiate
     //cartridge_id once and tie cart_b high
     input  wire [1:0] cart_a_pins,
     input  wire [1:0] cart_b_pins,
