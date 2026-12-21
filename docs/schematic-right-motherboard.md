@@ -5,11 +5,12 @@ Working reference for the right-hand motherboard schematic in KiCad (project
 value, and the datasheet reasoning behind it. The README is the source of
 truth for architecture; this file covers schematic detail only.
 
-**Status, 2026-12-19.** The Power sheet (blocks 1 to 4b) is drawn and passes
+**Status, 2026-12-20.** The Power sheet (blocks 1 to 4b) is drawn and passes
 the rule check with 0 errors and 0 warnings. It was first drawn on 2026-11-30,
 lost with the development machine before it was pushed, and redrawn from this
-netlist. The wiring was read back out of the finished file and matches every
-net below. No footprints are assigned yet.
+netlist on 2026-12-19. On 2026-12-20 an over-voltage switch was added on the
+dock 5 V input (U7, see block 1). The wiring was read back out of the finished
+file and matches every net below. No footprints are assigned yet.
 
 ## Block list and status
 
@@ -26,7 +27,7 @@ net below. No footprints are assigned yet.
 | 8 | ADC, MCP3204 | Not started |
 | 9 | Cartridge receptacle (8 spring pins around a board hole), ID pull-ups | Not started |
 | 10 | Buttons (ring of eight face buttons, others) and Hall trigger | Not started |
-| 11 | Dock pads, 1 kΩ series resistors on the three dock signals | Not started |
+| 11 | Dock pads, 1 kΩ series resistors on the three dock signals, USBLC6-2SC6 clamps | Not started |
 | 12 | RGB status LED | Not started |
 
 Sheet plan: the root sheet (A3) is the Power sheet, holding blocks 1 to 4b,
@@ -45,7 +46,8 @@ are plain labels.
 |---|---|---|
 | `VBUS_RAW` | plain | 5 V straight off the USB-C connector, before protection |
 | `VBUS_PORT` | plain | Protected 5 V from the hand's own port, mux input 1 (priority) |
-| `VBUS_DOCK` | global | 5 V arriving through the dock contacts, mux input 2 |
+| `VBUS_DOCK_RAW` | global | 5 V straight off the dock pad, before protection |
+| `VBUS_DOCK` | plain | Protected 5 V from the dock, mux input 2 |
 | `VIN_CHG` | plain | Mux output, charger input |
 | `SYS` | global | Charger system output, feeds all three regulators |
 | `VBAT` | plain | Battery positive |
@@ -64,8 +66,9 @@ Net names are case-sensitive in KiCad. `3v3_MCU` and `3V3_MCU` are different
 nets. If a net has both a plain and a global label of the same name on one
 sheet they still connect, but the rule check warns; use one kind per net.
 
-PWR_FLAG symbols go on `VBUS_RAW`, `VBUS_DOCK` and GND. Not on `VBUS_PORT`,
-which is driven by the protection switch's power-output pin.
+PWR_FLAG symbols go on `VBUS_RAW`, `VBUS_DOCK_RAW` and GND. Not on
+`VBUS_PORT` or `VBUS_DOCK`, which are driven by a protection switch's
+power-output pin.
 
 ## Block 1: USB-C input and protection
 
@@ -74,8 +77,9 @@ power-only part.
 
 - J2: KiCad symbol `USB_C_Receptacle_PowerOnly_6P`. Part: SHOU HAN TYPE-C 6P
   (LCSC C456012).
-- D1: KiCad symbol `D_TVS` (the two-way symbol), value `SMF5.0CA`. LCSC number
-  not yet looked up.
+- D1: KiCad symbol `D_TVS` (the two-way symbol), value `SMF5.0CA`. LCSC
+  C5116423 (Shikues, SOD-123FL); other makers' SMF5.0CA in the same package
+  drop in.
 - U6: WILLSEMI WS3222D-8/TR (LCSC C239703), DFN 2x2. Not in the KiCad
   library; the symbol is custom, in the project library `custom_symbols`
   (file `custom_symbols.kicad_sym`, registered in the project's library
@@ -128,8 +132,36 @@ three power outputs tied together.
   threshold, in stock, and a package JLCPCB can place.
 - One protection switch and TVS per USB-C port. Ports that carry data (left
   hand, bridge) add a USBLC6-2SC6 (LCSC C7519) and use the 16-pin connector,
-  Korean Hroparts TYPE-C-31-M-12 (LCSC C165948). The clamp on the dock
-  contacts themselves is not yet selected.
+  Korean Hroparts TYPE-C-31-M-12 (LCSC C165948).
+
+### Dock 5 V input (added 2026-12-20)
+
+The same block again on the dock's 5 V pad, so the mux's second input is held
+under 6 V as well. A TVS alone starts conducting at about 6.4 to 7 V and
+cannot hold the line under the mux's 6 V limit when a live contact makes or
+breaks; the switch withstands 29 V and turns on gently.
+
+| Item | Connection |
+|---|---|
+| Dock 5 V pad | `VBUS_DOCK_RAW` (global, arrives from the dock sheet) |
+| D2 SMF5.0CA | `VBUS_DOCK_RAW` to GND |
+| C16 1 µF | `VBUS_DOCK_RAW` to GND |
+| U7 WS3222D IN (6, 7, 8) | `VBUS_DOCK_RAW` |
+| U7 OUT (1, 2, 3) | `VBUS_DOCK` |
+| U7 GND (4, 9) | GND |
+| R20 75 kΩ | `VBUS_DOCK_RAW` to U7 OVLO |
+| R21 20 kΩ | U7 OVLO to GND |
+
+### Dock signal pads (block 11)
+
+USBLC6-2SC6 (LCSC C7519) on the USB pair, on the dock serial pair and on
+DOCK_DETECT: three per right hand, two per left, since the left hand leaves
+its USB pads unconnected. A power TVS must not go on the USB pads; its
+capacitance would break the data signal.
+
+Tie the VBUS pin (5) of each USBLC6-2SC6 to 3V3_MCU, not the dock 5 V rail,
+which is dead while undocked and would be back-fed through the clamp. Check
+against ST's datasheet when the dock sheet is drawn.
 
 ## Block 2: power mux, TPS2116DRLR (LCSC C3235557)
 
@@ -156,7 +188,7 @@ SLVSFG1A. Pin 2 is a hidden pin stacked on pin 7 (both VOUT).
 | 3 | VIN1 | `VBUS_PORT`, C4 1 µF to GND |
 | 5 | MODE | `VBUS_PORT` (priority mode) |
 | 4 | PR1 | Midpoint of R8 330 kΩ (to `VBUS_PORT`) and R9 100 kΩ (to GND) |
-| 6 | VIN2 | `VBUS_DOCK`, C5 1 µF to GND |
+| 6 | VIN2 | `VBUS_DOCK` (from U7 OUT), C5 1 µF to GND |
 | 2, 7 | VOUT | `VIN_CHG`, C6 100 µF to GND |
 | 8 | ST | `MUX_ST`, R10 100 kΩ to `3V3_MCU` |
 | 1 | GND | GND |
@@ -313,8 +345,8 @@ VCCPLL to be powered even when the PLL is unused.
 
 ## Decisions that affect later blocks
 
-- **Buttons:** Omron D2LS-21 micro switch (LCSC C3823622), provisional. Body
-  8.6 x 4.8 mm. The right hand's face cluster is a ring of eight: A, B, X, Y
+- **Buttons:** Omron D2LS-21 micro switch (LCSC C3823622), chosen for every
+  button on the first boards. Body 8.6 x 4.8 mm. The right hand's face cluster is a ring of eight: A, B, X, Y
   with one extra button between each pair.
 - **Hall trigger:** DRV5055A1QLPG (LCSC C1526535), TO-92, soldered to the
   board, supplied from `3V3_FPGA`.
@@ -323,8 +355,9 @@ VCCPLL to be powered even when the PLL is unused.
   about 3.3 V, so the anode goes to `SYS`, not a 3.3 V rail. Starting
   resistors: 1 kΩ red, 470 Ω green and blue. Which two extra GPIOs it takes is
   not yet chosen.
-- **Cartridge receptacle:** eight spring pins (candidate Same Sky
-  CPG-14-SMT-B) in the motherboard pocket around a round hole in the board;
+- **Cartridge receptacle:** eight spring pins (Same Sky CPG-14-SMT-B: 1 A,
+  10,000 mating cycles, 30 gf initial and 50 gf mid compression, working
+  height 2.20 to 2.40 mm, per the DigiKey listing) in the motherboard pocket around a round hole in the board;
   the seating magnet sits in the shell and reaches through the hole. One
   pocket on the right motherboard, two on the left.
 - **Programming pads** on both motherboards: GND, 3V3, UART0 TX, UART0 RX,
