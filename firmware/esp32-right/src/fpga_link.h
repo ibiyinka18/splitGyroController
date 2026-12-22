@@ -39,7 +39,7 @@ struct sensor_packet {
 
 	int16_t accel_x, accel_y, accel_z;
 	int16_t gyro_x,  gyro_y,  gyro_z;
-	int16_t pitch,   roll;	/* zero until the filter is on the FPGA */
+	int16_t pitch,   roll;	/* fused, +/-180 deg over the 16-bit range */
 
 	/* Raw ADC counts, 0-4095, resting near 2048. Not yet calibrated. */
 	uint16_t stick_a_x, stick_a_y;

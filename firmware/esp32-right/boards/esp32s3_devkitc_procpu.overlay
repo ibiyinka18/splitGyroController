@@ -1,4 +1,4 @@
-/* Hardware description for the right half on an ESP32-S3-DevKitC-1.
+/* Hardware description for the right hand on an ESP32-S3-DevKitC-1.
  *
  * This is the device tree overlay: it says what hardware exists and how it is
  * wired, as data rather than as code. The C side asks for "the fpga link

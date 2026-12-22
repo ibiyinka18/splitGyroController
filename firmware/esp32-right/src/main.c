@@ -1,4 +1,4 @@
-/* Right half - primary.
+/* Right hand - primary.
  *
  * For now this does one thing: receive the FPGA's sensor packets and print
  * them, which closes validation item 3 from the firmware side. Mapping,
@@ -6,7 +6,7 @@
  *
  * Scale factors come from the ICM-45686 datasheet for the ranges the FPGA
  * configures: gyro +/-2000 dps is 16.4 LSB per deg/s, accel +/-8g is 4096
- * LSB per g.
+ * LSB per g. Angles from the FPGA span +/-180 deg over the 16-bit range.
  */
 
 #include <zephyr/kernel.h>
@@ -18,6 +18,7 @@ LOG_MODULE_REGISTER(main, LOG_LEVEL_INF);
 
 #define GYRO_LSB_PER_DPS 16.4f
 #define ACCEL_LSB_PER_G  4096.0f
+#define ANGLE_DEG_PER_LSB (180.0f / 32768.0f)
 
 /* Named in the device tree overlay rather than hardcoded, so a different
  * board can put the link on a different uart without touching this file.
@@ -45,7 +46,7 @@ int main(void)
 		return 0;
 	}
 
-	LOG_INF("right half up, listening to the fpga at 1 Mbaud");
+	LOG_INF("right hand up, listening to the fpga at 1 Mbaud");
 
 	int64_t next_report = k_uptime_get() + 1000;
 
@@ -62,6 +63,7 @@ int main(void)
 
 			LOG_INF("%4u Hz | accel %+6.2f %+6.2f %+6.2f g | "
 				"gyro %+8.1f %+8.1f %+8.1f dps | "
+				"pitch %+6.1f roll %+6.1f deg | "
 				"cart %s/%s | %s | bad %u drop %u ovr %u",
 				packets,
 				(double)(pkt.accel_x / ACCEL_LSB_PER_G),
@@ -70,6 +72,8 @@ int main(void)
 				(double)(pkt.gyro_x / GYRO_LSB_PER_DPS),
 				(double)(pkt.gyro_y / GYRO_LSB_PER_DPS),
 				(double)(pkt.gyro_z / GYRO_LSB_PER_DPS),
+				(double)(pkt.pitch * ANGLE_DEG_PER_LSB),
+				(double)(pkt.roll * ANGLE_DEG_PER_LSB),
 				cart_name(pkt.cart_a), cart_name(pkt.cart_b),
 				pkt.calibrated ? "calibrated" : "uncalibrated",
 				fpga_link_bad_checksums(),
