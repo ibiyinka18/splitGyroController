@@ -110,7 +110,8 @@ module top (
         .gyro_x      (gyro_x),
         .gyro_y      (gyro_y),
         .gyro_z      (gyro_z),
-        .data_valid  (sample_valid)
+        .data_valid  (sample_valid),
+        .who_am_i    ()               //seen on the analyzer, not used here
     );
 
     spi_master #(

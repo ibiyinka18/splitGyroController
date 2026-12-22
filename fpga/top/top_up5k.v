@@ -76,7 +76,8 @@ module top_up5k (
         .spi_done(imu_spi_done),
         .accel_x(accel_x), .accel_y(accel_y), .accel_z(accel_z),
         .gyro_x(gyro_x_raw), .gyro_y(gyro_y_raw), .gyro_z(gyro_z_raw),
-        .data_valid(sample_valid)
+        .data_valid(sample_valid),
+        .who_am_i()                     //seen on the analyzer, not used here
     );
 
     spi_master #(

@@ -9,6 +9,7 @@
 //   1. the three config registers are written with the correct values
 //   2. the data read is issued as ONE CS-low burst, not 13 transactions
 //   3. the 12 returned bytes land in the correct axis outputs, MSB first
+//   4. WHO_AM_I is read first, and each config write gets its own CS frame
 //
 module imu_controller_tb;
 
@@ -34,6 +35,7 @@ module imu_controller_tb;
     wire signed [15:0] accel_x, accel_y, accel_z;
     wire signed [15:0] gyro_x,  gyro_y,  gyro_z;
     wire               data_valid;
+    wire        [7:0]  who_am_i;
 
     // ---------------------------------------------------------------
     // Device under test: both real modules, wired as they will be in top.v
@@ -54,7 +56,8 @@ module imu_controller_tb;
         .gyro_x      (gyro_x),
         .gyro_y      (gyro_y),
         .gyro_z      (gyro_z),
-        .data_valid  (data_valid)
+        .data_valid  (data_valid),
+        .who_am_i    (who_am_i)
     );
 
     spi_master #(
@@ -91,6 +94,11 @@ module imu_controller_tb;
     reg [6:0] slave_addr;        // current register address
     reg [7:0] full_byte;         // combinational helper
 
+    // Command byte of each of the first few CS frames, to check the order
+    // the controller talks to the device in
+    reg [7:0] frame_cmd [0:3];
+    integer   n_frames = 0;
+
     integer i;
     initial begin
         for (i = 0; i < 128; i = i + 1) regfile[i] = 8'h00;
@@ -104,6 +112,9 @@ module imu_controller_tb;
         regfile[8'h06] = 8'h88;  regfile[8'h07] = 8'h77;   // gyro_x  = 0x7788
         regfile[8'h08] = 8'hAA;  regfile[8'h09] = 8'h99;   // gyro_y  = 0x99AA
         regfile[8'h0A] = 8'hCC;  regfile[8'h0B] = 8'hBB;   // gyro_z  = 0xBBCC
+
+        // WHO_AM_I reset value, datasheet section 17.79
+        regfile[8'h72] = 8'hE9;
 
         slave_rx   = 8'h00;
         slave_tx   = 8'h00;
@@ -131,6 +142,8 @@ module imu_controller_tb;
                 // Command byte: top bit is R/W, low 7 are the address
                 slave_rw   <= full_byte[7];
                 slave_addr <= full_byte[6:0];
+                if (n_frames < 4) frame_cmd[n_frames] = full_byte;
+                n_frames = n_frames + 1;
             end else begin
                 // Data byte: store it on a write, then auto-increment
                 if (!slave_rw) regfile[slave_addr] <= full_byte;
@@ -167,7 +180,8 @@ module imu_controller_tb;
     // ---------------------------------------------------------------
     integer errors = 0;
 
-    task check8(input [127:0] name, input [7:0] got, input [7:0] want);
+    // 24 characters, enough for the longest label
+    task check8(input [8*24-1:0] name, input [7:0] got, input [7:0] want);
         begin
             if (got !== want) begin
                 $display("  FAIL  %0s = 0x%02h (expected 0x%02h)", name, got, want);
@@ -178,7 +192,7 @@ module imu_controller_tb;
         end
     endtask
 
-    task check16(input [127:0] name, input signed [15:0] got, input [15:0] want);
+    task check16(input [8*24-1:0] name, input signed [15:0] got, input [15:0] want);
         begin
             if (got !== want) begin
                 $display("  FAIL  %0s = 0x%04h (expected 0x%04h)", name, got, want);
@@ -194,7 +208,7 @@ module imu_controller_tb;
     // where releasing CS is the correct end-of-burst behaviour.
     integer cs_rises_during_read = 0;
     always @(posedge cs_n)
-        if (ctrl.state == 3'd4 && ctrl.byte_index < 5'd11)
+        if (ctrl.state == 4'd4 && ctrl.byte_index < 5'd11)
             cs_rises_during_read = cs_rises_during_read + 1;
 
     initial begin
@@ -205,6 +219,16 @@ module imu_controller_tb;
         // Wait for the first complete sensor reading
         @(posedge data_valid);
         @(negedge clk);
+
+        $display("");
+        $display("  --- identity check at power-up ---");
+        check8("who_am_i           ", who_am_i, 8'hE9);
+        // its own frame first, then each config write in its own frame.
+        // a burst would show up here as the second frame missing
+        check8("frame 0 command    ", frame_cmd[0], 8'hF2);
+        check8("frame 1 command    ", frame_cmd[1], 8'h10);
+        check8("frame 2 command    ", frame_cmd[2], 8'h1C);
+        check8("frame 3 command    ", frame_cmd[3], 8'h1B);
 
         $display("");
         $display("  --- configuration registers ---");

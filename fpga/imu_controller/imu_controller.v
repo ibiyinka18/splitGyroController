@@ -26,7 +26,11 @@ module imu_controller #(
     output reg signed [15:0] gyro_x,
     output reg signed [15:0] gyro_y,
     output reg signed [15:0] gyro_z,
-    output reg               data_valid// 1-clk pulsewhen a new set lands
+    output reg               data_valid,// 1-clk pulsewhen a new set lands
+
+    //read once at power-up, before the config writes. 0xE9 means the imu is
+    //decoding commands; 0x00 means it isn't hearing MOSI
+    output reg        [7:0]  who_am_i
 );
 
     //ICM-45686 regitster map
@@ -34,11 +38,12 @@ module imu_controller #(
     localparam [7:0]  REG_PWR_MGMT0  = 8'h10;
     localparam [7:0]  REG_ACCEL_CONFIG0  = 8'h1B;
     localparam [7:0]  REG_GYRO_CONFIG0  = 8'h1C;
+    localparam [7:0]  REG_WHO_AM_I  = 8'h72; //reads 0xE9, datasheet 17.79
 
     //Configuration values
     localparam [7:0] VAL_PWR_MGMT0   = 8'h0F; // gyro +accel low noise
     localparam [7:0] VAL_ACCEL_CONFIG0   = 8'h26;  //+/-8g 800hz
-    localparam [7:0] VAL_GYRO_CONFIG0   = 8'h16; //+-200 dps, 800 Hz
+    localparam [7:0] VAL_GYRO_CONFIG0   = 8'h16; //+-2000 dps, 800 Hz (datasheet 17.27)
 
     localparam [7:0]  READ_BIT  = 8'h80; //OR into an address to read
     localparam [7:0]  N_DATA_BYTES  =5'd12; //6 axes x 2 bytes
@@ -46,15 +51,18 @@ module imu_controller #(
 
 
     //state machine
-    localparam [2:0] INIT_ADDR = 3'd0; // sending config register address
-    localparam [2:0] INIT_DATA = 3'd1; // send its value
-    localparam [2:0] SETTLE = 3'd2; // wait for it to stabalize
-    localparam [2:0] CMD = 3'd3; // send 0x80 (read from 0x00)
-    localparam [2:0] READ = 3'd4; //clock out 12 dummy bytes
-    localparam [2:0] PUBLISH = 3'd5; // assmeble words, pulse data_valid
-    localparam [2:0] WAIT_SAMPLE = 3'd6; // pace reads to the sensor's odr
+    localparam [3:0] INIT_ADDR = 4'd0; // sending config register address
+    localparam [3:0] INIT_DATA = 4'd1; // send its value
+    localparam [3:0] SETTLE = 4'd2; // wait for it to stabalize
+    localparam [3:0] CMD = 4'd3; // send 0x80 (read from 0x00)
+    localparam [3:0] READ = 4'd4; //clock out 12 dummy bytes
+    localparam [3:0] PUBLISH = 4'd5; // assmeble words, pulse data_valid
+    localparam [3:0] WAIT_SAMPLE = 4'd6; // pace reads to the sensor's odr
+    //added at the end so the existing states keep their numbers
+    localparam [3:0] WHOAMI_CMD = 4'd7; // send 0xF2 (read from 0x72)
+    localparam [3:0] WHOAMI_READ = 4'd8; // clock out one dummy byte
 
-    reg [2:0] state;
+    reg [3:0] state;
     reg [1:0] init_index; //which. of the three config registers
     reg [4:0] byte_index; // 0..1 during read
     reg [23:0] settle_count; // settle delay counter
@@ -79,7 +87,7 @@ module imu_controller #(
     reg pending; //1 = a spinbyte is currently in flight 
     always @(posedge clk or negedge rst_n) begin
         if(!rst_n) begin
-            state       <= INIT_ADDR;
+            state       <= WHOAMI_CMD;
             init_index  <= 2'd0;
             byte_index  <= 5'd0;
             settle_count <= 24'd0;
@@ -89,6 +97,7 @@ module imu_controller #(
             spi_tx_byte  <= 8'd0;
             spi_hold_cs <= 1'b0;
             data_valid  <= 1'b0;
+            who_am_i    <= 8'd0;
             accel_x <= 16'd0; accel_y <=16'd0; accel_z<= 16'd0;
             gyro_x <= 16'd0; gyro_y <=16'd0; gyro_z <= 16'd0;
 
@@ -102,6 +111,34 @@ module imu_controller #(
             sample_timer <= sample_timer + 1'b1;
 
             case (state)
+
+            //its own CS frame, so on the analyzer it shows as F2 00 on MOSI
+            //with the answer in the second byte on MISO
+            WHOAMI_CMD: begin
+                if(!pending) begin
+                    spi_tx_byte <= REG_WHO_AM_I | READ_BIT;
+                    spi_hold_cs <= 1'b1;
+                    spi_start   <= 1'b1;
+                    pending     <= 1'b1;
+                end else if (spi_done) begin
+                    pending <= 1'b0;
+                    state   <= WHOAMI_READ;
+                end
+            end
+            WHOAMI_READ: begin
+                if(!pending) begin
+                    spi_tx_byte <= 8'h00;
+                    spi_hold_cs <= 1'b0;
+                    spi_start   <= 1'b1;
+                    pending     <= 1'b1;
+                end else if (spi_done) begin
+                    //carry on either way. the config writes are what the
+                    //analyzer needs to see next, whatever this returned
+                    who_am_i <= spi_rx_byte;
+                    pending  <= 1'b0;
+                    state    <= INIT_ADDR;
+                end
+            end
 
             INIT_ADDR: begin
                 if(!pending) begin
