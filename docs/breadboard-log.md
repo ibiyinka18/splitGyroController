@@ -20,7 +20,7 @@ the fake device encoded the same wrong assumption the design did.
 |---|---|---|---|---|
 | 1 | FPGA-to-IMU SPI communication | **Passed** | 2026-12-22 | iCEstick, 2026-11-04: RX verified from a 21,237-sample capture, accel magnitude 4137 against 4096 for 1g; byte-order bug found and fixed from that data. UP5K, 2026-12-22: 1002 packets, 0 errors, accel magnitude 4099 counts (1.001 g), gyro near zero with noise. Needed the Click wired straight to the FPGA header; see the session log |
 | 2 | Complementary filter (RTL) | **Passed** | 2026-12-22 | On UP5K hardware with the tilt fix (pitch and roll each from their own accel pair): pitch -8.2 deg and roll -36.7 deg, both within 0.2 deg of the accel-only tilt |
-| 3 | FPGA-to-ESP32 UART communication | In progress | 2026-12-22 | FPGA side passed at 1 Mbaud on UP5K, read by the analyser: 408 packets, 0 checksum errors, 200 Hz. The ESP32 receiving them is still to do. The 2026-11-04 run (621 packets, 1 checksum fail, 207 Hz) was read on the Mac at 115200, not by the ESP32 |
+| 3 | FPGA-to-ESP32 UART communication | **Passed** | 2026-12-22 | ESP32-S3-DevKitC receiving on GPIO18 from UP5K J3 16A at 1 Mbaud, direct jumper plus ground: 200 Hz, bad 0, drop 0, ovr 0. At rest accel +0.88 -0.16 +0.44 g (0.997 g total), gyro 0.1 to 0.2 dps, pitch -20.0 and roll -63.5 deg, matching atan2 of the accel to 0.1 deg. Angles tracked when tilted, gyro up to 87 dps. Earlier: the analyser read 408 packets with 0 checksum errors at 200 Hz |
 | 4 | USB HID dongle enumeration | Not started | — | Firmware unwritten |
 | 5 | Wired docked HID from the right half | Not started | — | Firmware unwritten |
 | 6 | ESP-NOW from each half to the dongle | Not started | — | Firmware unwritten |
@@ -109,6 +109,15 @@ pocket.
 
 Newest entry first. One entry per work session: what was attempted, what
 passed or failed, what's next.
+
+## 2026-12-22, ESP32 link
+
+The ESP32 received the FPGA's packets: subsystem 3 passed.
+
+- ESP32-S3-DevKitC on GPIO18, from UP5K J3 16A, direct jumper plus ground.
+- 200 Hz, bad 0, drop 0, ovr 0. Pitch -20.0 and roll -63.5 deg at rest,
+  matching atan2 of the accel to 0.1 deg. Angles tracked when tilted.
+- The first USB cable to the ESP32 was charge-only. Use a data cable.
 
 ## 2026-12-21 to 2026-12-22
 
