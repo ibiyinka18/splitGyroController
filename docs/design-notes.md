@@ -2,10 +2,35 @@
 
 A short debrief after each piece of work, newest first.
 
+## 2026-12-22: IMU bring-up on the UP5K board
+
+Status: passed on UP5K hardware. IMU over SPI, the complementary filter and
+the tilt fix below. UART proven to the analyser; the ESP32 end is still to do.
+
+**What happened.** Every IMU read returned twelve 0x00 bytes, even though the
+FPGA sent the right bytes. The analyser showed MISO idling high and going low
+only while CS was low, so the IMU was powered and in SPI mode, answering
+with zeros. With the Click wired straight to the FPGA header, with no
+breadboard and no probes on SPI, it returned real data: 1002 packets, 0
+errors, 1.001 g, and pitch and roll within 0.2 deg of the accel.
+
+**Worth remembering.** Long breadboard paths and probe leads on SPI gave
+all-zero reads, and nothing in the RTL was wrong. The logic was already
+proven on the iCEstick, so the fault had to be in what changed, and that was
+the physical path. Also, an idle MISO reads 0xFF on this part, because of
+its internal pull-up, so steady zeros mean the IMU is driving the line.
+
+**What stays.** A WHO_AM_I read at power-up (0x72, expect 0xE9) in its own CS
+frame, before the setup writes, kept as a permanent boot check. It tells
+"not hearing commands" apart from "hearing them but not configured" in one
+read. Simulation only so far: the passing hardware run used the 2026-12-20
+build, which came before it.
+
 ## 2026-12-20: pitch and roll each get their own tilt
 
-Status: simulation only. `tilt_angles_tb` passes 10 of 10, and the UP5K build
-passes timing. Not yet run on hardware.
+Status: `tilt_angles_tb` passes 10 of 10, and the UP5K build passes timing.
+Passed on UP5K hardware on 2026-12-22: pitch -8.2 deg and roll -36.7 deg,
+both within 0.2 deg of the accel.
 
 **What it is.** Each complementary filter corrects one gyro axis against the
 tilt about that same axis. Both filters had been fed atan2(accel_x, accel_z),

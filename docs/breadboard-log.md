@@ -18,9 +18,9 @@ the fake device encoded the same wrong assumption the design did.
 
 | # | Subsystem | Status | Last updated | Notes |
 |---|---|---|---|---|
-| 1 | FPGA-to-IMU SPI communication | **Passed** | 2026-11-04 | TX verified with the analyser; RX verified from a 21,237-sample capture - accel magnitude 4137 against 4096 for 1g. Byte-order bug found and fixed from that data |
-| 2 | Complementary filter (RTL) | Sim verified | 2026-11-09 | gyro_bias, cordic_atan2 and complementary_filter all pass their testbenches. Did not fit the HX1K; in the UP5K top level at 47% utilisation, awaiting hardware |
-| 3 | FPGA-to-ESP32 UART communication | **Passed** | 2026-11-04 | 621 valid packets read on the Mac, 1 checksum fail, 207 Hz. Since raised to 1 Mbaud, which needs re-confirming on hardware |
+| 1 | FPGA-to-IMU SPI communication | **Passed** | 2026-12-22 | iCEstick, 2026-11-04: RX verified from a 21,237-sample capture, accel magnitude 4137 against 4096 for 1g; byte-order bug found and fixed from that data. UP5K, 2026-12-22: 1002 packets, 0 errors, accel magnitude 4099 counts (1.001 g), gyro near zero with noise. Needed the Click wired straight to the FPGA header; see the session log |
+| 2 | Complementary filter (RTL) | **Passed** | 2026-12-22 | On UP5K hardware with the tilt fix (pitch and roll each from their own accel pair): pitch -8.2 deg and roll -36.7 deg, both within 0.2 deg of the accel-only tilt |
+| 3 | FPGA-to-ESP32 UART communication | In progress | 2026-12-22 | FPGA side passed at 1 Mbaud on UP5K, read by the analyser: 408 packets, 0 checksum errors, 200 Hz. The ESP32 receiving them is still to do. The 2026-11-04 run (621 packets, 1 checksum fail, 207 Hz) was read on the Mac at 115200, not by the ESP32 |
 | 4 | USB HID dongle enumeration | Not started | — | Firmware unwritten |
 | 5 | Wired docked HID from the right half | Not started | — | Firmware unwritten |
 | 6 | ESP-NOW from each half to the dongle | Not started | — | Firmware unwritten |
@@ -109,6 +109,31 @@ pocket.
 
 Newest entry first. One entry per work session: what was attempted, what
 passed or failed, what's next.
+
+## 2026-12-21 to 2026-12-22
+
+First bring-up of the full pipeline on the UP5K board.
+
+- UART at 1 Mbaud passed to the analyser: 408 packets, 0 checksum errors,
+  200 Hz.
+- IMU reads came back as twelve 0x00 bytes every time, with the setup bytes
+  correct on MOSI. MISO idled high on the IMU's pull-up and went low only
+  while CS was low, so the IMU was powered and answering, but with zeros.
+- Cause: wiring. With the Click wired straight to the FPGA header
+  (female-to-female, no breadboard, no probes on SPI) it returned real data:
+  1002 packets, 0 errors, accel magnitude 4099 counts (1.001 g).
+- Pitch -8.2 deg and roll -36.7 deg, both within 0.2 deg of the accel. First
+  hardware run of the filter and of the tilt fix.
+- Added a WHO_AM_I read (register 0x72, expect 0xE9) at power-up, kept as a
+  permanent boot check. Not yet observed on hardware: the working capture was
+  taken with the build flashed on 2026-12-20, before WHO_AM_I existed, and
+  with no probe on SPI.
+
+Lesson: long breadboard paths and probe leads on SPI gave all-zero reads at
+1 MHz. Keep the IMU wiring short and direct, and take the probes off SPI once
+the bus is proven.
+
+Next: the ESP32 receiving the packets (subsystem 3).
 
 ## 2026-12-19
 
