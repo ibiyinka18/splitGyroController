@@ -25,7 +25,7 @@ the fake device encoded the same wrong assumption the design did.
 | 5 | Wired docked HID from the right half | Not started | — | Firmware unwritten |
 | 6 | ESP-NOW from each half to the dongle | Not started | — | Firmware unwritten |
 | 7 | Right-to-left control channel | Not started | — | Firmware unwritten |
-| 8 | Joystick ADC acquisition | Sim verified | 2026-11-09 | adc_controller passes against a datasheet-derived MCP3204 model. MCP3204 and KY-023 both on hand, so this is testable now |
+| 8 | Joystick ADC acquisition | **Passed** | 2026-12-23 | KY-023 on MCP3204 CH0/CH1, CH2/CH3 grounded, one jumper per line to UP5K J3, 3.3 V from J3. Stick A at rest 2002/2082 with 1 count of noise, full travel 3 to 4095 on both axes, axes independent, returns to centre. 200 Hz, bad 0, drop 0, ovr 0 throughout, with the IMU running (0.99 g, angles matching accel) |
 | 9 | Hall-effect trigger sensing | Not started | — | DRV5055A1QLPG x12 on hand - the real part, not a proxy. Testable now |
 | 10 | Digital button scanning | Not started | — | ESP32 firmware, not RTL. Tactile switches on hand |
 | 11 | Dock-contact charging | Not started | — | Pogo pair and TP4056 on hand. Proves the handoff only; power-path behaviour needs the real charger |
@@ -101,7 +101,7 @@ pocket.
 | V1 | SDL's controller GUID encodes bus type, so USB and BLE may need separate mapping entries | decides how many mappings to submit |
 | V2 | Zephyr's USB HID device stack works on the ESP32-S3 | the whole dongle depends on it - test early. ESP-NOW itself is already confirmed; the official Zephyr sample builds for this exact board |
 | V3 | ADC2 is unusable while the WiFi radio is active on the S3 | assumed from ESP32 behaviour rather than measured on the S3. It is why the triggers sit on ADC1, and the README states it as fact |
-| V4 | MCP320x maximum SPI clock at 3.3 V | sets CLK_DIV for the ADC bus |
+| V4 | MCP320x maximum SPI clock at 3.3 V | sets CLK_DIV for the ADC bus. **Answered:** the MCP3204 datasheet (DS21298E) gives 1.0 MHz at 2.7 V and 2.0 MHz at 5 V, with no 3.3 V figure, so 1.0 MHz is treated as the limit. The design runs at 500 kHz, which passed on hardware on 2026-12-23 |
 
 ---
 
@@ -109,6 +109,20 @@ pocket.
 
 Newest entry first. One entry per work session: what was attempted, what
 passed or failed, what's next.
+
+## 2026-12-23, joystick ADC
+
+The ADC pipeline passed on hardware: subsystem 8 passed.
+
+- KY-023 on MCP3204 CH0/CH1, CH2/CH3 grounded. ADC on a breadboard, one
+  jumper per line to UP5K J3 (22A clock, 23B DIN, 24A DOUT, 25B CS), 3.3 V
+  from J3.
+- Stick A at rest 2002/2082, 1 count of noise. Full travel 3 to 4095 on both
+  axes, axes independent, returns to centre.
+- 200 Hz, bad 0, drop 0, ovr 0 throughout, IMU running at the same time
+  (0.99 g, angles matching accel).
+- Needed the SPI divider fix first: the old 3-bit counter never let the ADC
+  clock run at CLK_DIV 12. See the design notes.
 
 ## 2026-12-22, ESP32 link
 

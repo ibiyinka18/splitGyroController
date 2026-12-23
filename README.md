@@ -459,7 +459,7 @@ Validation is carried out on development boards and prototype parts before any c
 | iCE40UP5K-B-EVN breakout | 1 | Stands in for the final UP5K SG48. Same chip family, so pin constraint work largely transfers |
 | ESP32-S3-DevKitC-1-N8R8 | 3 | Two hands and the dongle. Stand in for the ESP32-S3-MINI-1-N8. The dev boards carry octal PSRAM, so they expose fewer free GPIOs than the production module will |
 | MikroE 6DOF IMU 27 Click | 2 | ICM-45686, headers pre-soldered, COMM SEL set to SPI. Passed on the UP5K board: SPI reads, the CORDIC tilt and the complementary filter, and the 1 Mbaud packet stream, received by the ESP32-S3 at 200 Hz with no errors. Gyro bias: 0.1 to 0.2 dps observed at rest, not yet tested on its own |
-| MCP3204-CI/P | 1 | 14-PDIP. The 12-bit part that ships, so ADC framing is validated against the real device |
+| MCP3204-CI/P | 1 | 14-PDIP. The 12-bit part that ships. Passed on the UP5K board on 2026-12-23: MCP3204 framing against the real device, both axes 3 to 4095, at 500 kHz |
 | MCP3008 | 2 | 10-bit. Useful for SPI bus bring-up only; its framing differs from the part that ships |
 | KY-023 joystick module | 1 | Potentiometer. Exercises the ADC path but not the TMR sensor that ships |
 | DRV5055A1QLPG Hall sensors | 12 | The same part as the final design, not a proxy. TO-92, breadboards directly |

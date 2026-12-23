@@ -2,6 +2,41 @@
 
 A short debrief after each piece of work, newest first.
 
+## 2026-12-23: ADC sequencer, and the SPI divider bug
+
+Status: passed on UP5K hardware. KY-023 stick A read through the MCP3204,
+full travel 3 to 4095 on both axes, 1 count of noise at rest, with the IMU
+stream running at 200 Hz and no packet errors.
+
+**What it is.** `adc_sequencer` runs the MCP3204 free, CH0 to CH(N-1) and
+round again, and holds the latest result for each axis. Outputs start at 2048
+so the packet carries a centred stick before the first conversion. SCLK is 500
+kHz (CLK_DIV 12): the datasheet gives 1.0 MHz at 2.7 V and 2.0 MHz at 5 V with
+no 3.3 V figure, so this stays under the lower one. A sweep of four channels
+takes 196 us in simulation, 5.1 kHz per axis, far above the 200 Hz packet.
+
+**The bug.** `spi_master`'s divider counter was 3 bits, so any CLK_DIV above 8
+never reached its terminal count and SCLK never toggled. Every testbench used
+CLK_DIV 6, the IMU's value, so all of them passed. Widened to 8 bits.
+
+**How the test catches it now.** `adc_sequencer_tb` runs the real sequencer,
+`adc_controller` and `spi_master` at the ADC's own CLK_DIV 12, against an
+MCP3204 model from datasheet Figure 6-1. It checks the channel mapping and
+order, SCLK at or under 1 MHz and CS high for at least 500 ns. Against the old
+3-bit divider it times out with 0 conversions. Lesson: test a shared module
+at every parameter value the design actually uses, not only the first one.
+
+**Trade-off.** The build went from 2985 to 3268 cells, 283 more against an
+estimate of 130 to 180. The sequencer alone is 90. Probably the stick bytes were constants
+before, so synthesis had folded them and their checksum terms out of the
+packet; not confirmed. 61 percent, still under the 75 percent line.
+
+**What breaks if it changes.** A CLK_DIV above 256 overflows the counter
+again. A shorter gap between conversions shows up in the CS-high check. The
+channel order is the axis mapping, so reordering it swaps the stick axes. The
+rest values (2002/2082 here) are not 2048, so centring belongs in firmware
+calibration.
+
 ## 2026-12-22: IMU bring-up on the UP5K board
 
 Status: passed on UP5K hardware. IMU over SPI, the complementary filter and
