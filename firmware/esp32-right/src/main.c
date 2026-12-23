@@ -64,6 +64,7 @@ int main(void)
 			LOG_INF("%4u Hz | accel %+6.2f %+6.2f %+6.2f g | "
 				"gyro %+8.1f %+8.1f %+8.1f dps | "
 				"pitch %+6.1f roll %+6.1f deg | "
+				"stick A %4u %4u | "
 				"cart %s/%s | %s | bad %u drop %u ovr %u",
 				packets,
 				(double)(pkt.accel_x / ACCEL_LSB_PER_G),
@@ -74,6 +75,10 @@ int main(void)
 				(double)(pkt.gyro_z / GYRO_LSB_PER_DPS),
 				(double)(pkt.pitch * ANGLE_DEG_PER_LSB),
 				(double)(pkt.roll * ANGLE_DEG_PER_LSB),
+				/* raw 0-4095, printed whatever the cartridge ids
+				 * say, so the bench stick shows with none fitted
+				 */
+				pkt.stick_a_x, pkt.stick_a_y,
 				cart_name(pkt.cart_a), cart_name(pkt.cart_b),
 				pkt.calibrated ? "calibrated" : "uncalibrated",
 				fpga_link_bad_checksums(),
