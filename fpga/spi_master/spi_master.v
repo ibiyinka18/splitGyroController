@@ -28,15 +28,18 @@ module spi_master #(
 
 
 
-reg [2:0]  div_counter;
+//8 bits so CLK_DIV can go up to 256. it was 3 bits, which silently capped
+//CLK_DIV at 8: the adc bus asks for 12, the count never reached 11, and
+//sclk never toggled. every testbench used 6, so nothing caught it
+reg [7:0]  div_counter;
 reg        tick;
 
 always @(posedge clk or negedge rst_n) begin
 if(!rst_n) begin
-div_counter <= 3'd0;
+div_counter <= 8'd0;
 tick        <= 1'b0;
 end else if(div_counter == CLK_DIV -1) begin
-div_counter <= 3'd0;
+div_counter <= 8'd0;
 tick        <= 1'b1;   //fire for excactly one clk cycle
 end else begin
 div_counter <= div_counter + 1'b1;
