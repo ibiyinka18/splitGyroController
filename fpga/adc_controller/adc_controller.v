@@ -7,8 +7,9 @@ unchanged - a second instance of the same module on a separate bus.
 The conversion takes three bytes because the 12-bit result straddles them:
 
     byte 1 out:  0 0 0 0 0 START SGL/DIFF D2
-    byte 2 out:  D1 D0 x x x x x x     <- result bits 11..7 arrive here
-    byte 3 out:  x x x x x x x x       <- result bits 6..0 arrive here
+    byte 2 out:  D1 D0 x x x x x x     <- null bit, then result bits 11..8
+                                          in the low nibble
+    byte 3 out:  x x x x x x x x       <- result bits 7..0 arrive here
 
 Single-ended mode throughout (SGL/DIFF = 1), since a thumbstick axis is a
 voltage against ground rather than a differential pair.

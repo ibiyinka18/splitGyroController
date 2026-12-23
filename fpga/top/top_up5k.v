@@ -97,10 +97,25 @@ module top_up5k (
     wire [11:0] adc_result;
     wire        adc_done, adc_busy;
 
-    //the sequencer that decides which channel to read lives elsewhere; for
-    //now the controller is wired up and idle, waiting on a start pulse
-    reg        adc_start = 1'b0;
-    reg [2:0]  adc_channel = 3'd0;
+    //a stick rests at mid-scale, so that is what each axis reports until its
+    //first conversion lands
+    localparam [11:0] STICK_IDLE = 12'd2048;
+
+    wire       adc_start;
+    wire [2:0] adc_channel;
+    wire [11:0] stick_a_x, stick_a_y, stick_b_x, stick_b_y;
+
+    //CH0/CH1 are stick A x/y, CH2/CH3 stick B, read in a free-running sweep
+    adc_sequencer #(
+        .N_CHANNELS (4),
+        .IDLE_VALUE (STICK_IDLE)
+    ) adc_seq (
+        .clk(clk_12mhz), .rst_n(rst_n),
+        .adc_start(adc_start), .adc_channel(adc_channel),
+        .adc_done(adc_done), .adc_result(adc_result),
+        .stick_a_x(stick_a_x), .stick_a_y(stick_a_y),
+        .stick_b_x(stick_b_x), .stick_b_y(stick_b_y)
+    );
 
     adc_controller adc (
         .clk(clk_12mhz), .rst_n(rst_n),
@@ -112,9 +127,8 @@ module top_up5k (
     );
 
     spi_master #(
-        //the MCP320x tops out around 1-2 MHz depending on supply, so this
-        //bus runs slower than the IMU's. 12 MHz / (2*12) = 500 kHz, which
-        //leaves margin until the exact limit is confirmed at 3.3 V
+        //the MCP3204 is rated 1.0 MHz at 2.7 V and 2.0 MHz at 5 V, with no
+        //3.3 V figure, so take 1.0. 12 MHz / (2*12) = 500 kHz, half of that
         .CLK_DIV (12)
     ) adc_spi (
         .clk(clk_12mhz), .rst_n(rst_n),
@@ -187,9 +201,7 @@ module top_up5k (
     wire [7:0] uart_byte;
     wire       uart_start, uart_busy, uart_done, pkt_dropped, packet_sent;
 
-    //idle until the adc sequencer and the button scanner exist. a stick rests
-    //at mid-scale, so that is what an unread one reports
-    localparam [11:0] STICK_IDLE = 12'd2048;
+    //digital inputs idle until the button scanner exists
 
     sensor_packet #(
         .DECIMATE (4)                   //800 Hz in, 200 Hz of packets out
@@ -201,8 +213,8 @@ module top_up5k (
         .pitch(pitch),     .roll(roll),
         .calibrated(calibrated), .is_still(is_still),
         .cart_a(cart_a),   .cart_b(cart_b),
-        .stick_a_x(STICK_IDLE), .stick_a_y(STICK_IDLE),
-        .stick_b_x(STICK_IDLE), .stick_b_y(STICK_IDLE),
+        .stick_a_x(stick_a_x), .stick_a_y(stick_a_y),
+        .stick_b_x(stick_b_x), .stick_b_y(stick_b_y),
         .cart_digital(8'd0), .extras(6'd0),
         .tx_byte(uart_byte), .tx_start(uart_start),
         .tx_busy(uart_busy), .tx_done(uart_done),

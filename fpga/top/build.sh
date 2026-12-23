@@ -39,6 +39,7 @@ case "$BOARD" in
             fpga/top/top_up5k.v
             "${COMMON[@]}"
             fpga/adc_controller/adc_controller.v
+            fpga/adc_controller/adc_sequencer.v
             fpga/complementary_filter/gyro_bias.v
             fpga/complementary_filter/cordic_atan2.v
             fpga/complementary_filter/tilt_angles.v
