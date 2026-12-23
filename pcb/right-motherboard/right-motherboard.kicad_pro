@@ -243,7 +243,7 @@
       "internal_id": "",
       "mfg": "",
       "mpn": "",
-      "sch_revision": ""
+      "sch_revision": "0.1"
     },
     "layer_pairs": [],
     "layer_presets": [],
@@ -662,13 +662,42 @@
       {
         "filename": "right-motherboard.kicad_sch",
         "name": "right-motherboard",
-        "uuid": "00000000-0000-0000-0000-000000000000"
+        "uuid": "3ac77c95-4d0c-4e18-87d9-d61f3360f13b"
       }
     ],
     "used_designators": "",
     "variants": []
   },
-  "sheets": [],
+  "sheets": [
+    [
+      "3ac77c95-4d0c-4e18-87d9-d61f3360f13b",
+      "right-motherboard"
+    ],
+    [
+      "28c95c27-127f-458f-8454-d285e6eb3669",
+      "FPGA"
+    ],
+    [
+      "6dd054f3-8dbb-4494-8337-71ce34a85bc5",
+      "ESP32"
+    ],
+    [
+      "04d4a8c5-f549-4e0e-a8e1-b3ec9e75c994",
+      "Sensors"
+    ],
+    [
+      "98361f13-14e7-457e-92ca-e7b9a2868e11",
+      "Cartridge"
+    ],
+    [
+      "049dc15c-d92d-4f56-9086-21e5406767fe",
+      "Buttons"
+    ],
+    [
+      "8633b292-9ea0-46fe-a59b-cdc9a015a975",
+      "dock"
+    ]
+  ],
   "text_variables": {},
   "tuning_profiles": {
     "meta": {
